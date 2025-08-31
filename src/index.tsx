@@ -228,39 +228,39 @@ app.get('/play/:slug', async (c) => {
     const { DB } = c.env
 
     // Ottieni campagna attiva
-    const campaign = await DB.prepare(\`
+    const campaign = await DB.prepare(`
       SELECT c.*, cc.business_name, cc.business_category, cc.logo_url,
              cc.primary_color, cc.secondary_color
       FROM campaigns c
       JOIN commercial_clients cc ON c.client_id = cc.id
       WHERE c.landing_page_slug = ? AND c.is_active = TRUE
       AND datetime('now') BETWEEN c.start_date AND c.end_date
-    \`).bind(slug).first()
+    `).bind(slug).first()
 
     if (!campaign) {
-      return c.html(\`
+      return c.html(`
         <html><body>
           <div style="text-align: center; margin-top: 100px;">
             <h1>Campagna non trovata o scaduta</h1>
             <p>La campagna che stai cercando non esiste o è terminata.</p>
           </div>
         </body></html>
-      \`)
+      `)
     }
 
-    return c.html(\`
+    return c.html(`
       <!DOCTYPE html>
       <html lang="it">
       <head>
           <meta charset="UTF-8">
           <meta name="viewport" content="width=device-width, initial-scale=1.0">
-          <title>Gratta e Vinci - \${(campaign as any).business_name}</title>
+          <title>Gratta e Vinci - ${(campaign as any).business_name}</title>
           <script src="https://cdn.tailwindcss.com"></script>
           <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
           <style>
             :root {
-              --primary-color: \${(campaign as any).primary_color || '#8B0000'};
-              --secondary-color: \${(campaign as any).secondary_color || '#FFD700'};
+              --primary-color: ${(campaign as any).primary_color || '#8B0000'};
+              --secondary-color: ${(campaign as any).secondary_color || '#FFD700'};
             }
           </style>
       </head>
@@ -270,23 +270,23 @@ app.get('/play/:slug', async (c) => {
           </div>
           
           <script>
-            window.CAMPAIGN_DATA = \${JSON.stringify(campaign)};
+            window.CAMPAIGN_DATA = ${JSON.stringify(campaign)};
           </script>
           <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
           <script src="/static/game-engine.js"></script>
       </body>
       </html>
-    \`)
+    `)
   } catch (error) {
     console.error('Landing page error:', error)
-    return c.html(\`
+    return c.html(`
       <html><body>
         <div style="text-align: center; margin-top: 100px;">
           <h1>Errore</h1>
           <p>Si è verificato un errore durante il caricamento della campagna.</p>
         </div>
       </body></html>
-    \`)
+    `)
   }
 })
 
@@ -295,7 +295,7 @@ app.get('/play/:slug', async (c) => {
 // ============================================
 
 app.notFound((c) => {
-  return c.html(\`
+  return c.html(`
     <!DOCTYPE html>
     <html lang="it">
     <head>
@@ -314,7 +314,7 @@ app.notFound((c) => {
         </div>
     </body>
     </html>
-  \`, 404)
+  `, 404)
 })
 
 app.onError((err, c) => {
