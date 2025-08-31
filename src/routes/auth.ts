@@ -87,7 +87,7 @@ auth.post('/login',
       }
 
       // Crea JWT token
-      const token = AuthUtils.createToken({
+      const token = await AuthUtils.createToken({
         userId: userData.id,
         email: userData.email,
         role: userData.role,
