@@ -80,7 +80,7 @@ class AuthManager {
                 
                 // Redirect to appropriate dashboard
                 setTimeout(() => {
-                    this.redirectToDatabase(response.data.user.role);
+                    this.redirectToDashboard(response.data.user.role);
                 }, 1500);
             } else {
                 this.showMessage(response.data.error || 'Errore durante il login', 'error');
@@ -106,7 +106,7 @@ class AuthManager {
         }
     }
 
-    redirectToDatabase(role) {
+    redirectToDashboard(role) {
         switch (role) {
             case 'super_admin':
                 window.location.href = '/admin';
