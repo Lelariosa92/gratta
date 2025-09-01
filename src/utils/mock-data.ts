@@ -233,3 +233,73 @@ export async function mockGetDashboardData(): Promise<any> {
   await delay(150);
   return MOCK_DASHBOARD_DATA;
 }
+
+// ============================================
+// MOCK CAMPAIGNS DATA
+// ============================================
+
+export const MOCK_CAMPAIGNS = [
+  {
+    id: 1,
+    client_id: 1, // Pizzeria Mario
+    campaign_name: 'Promo Pizza Settembre',
+    campaign_description: 'Campagna promozionale per aumentare le vendite nel mese di settembre',
+    is_active: true,
+    start_date: '2024-09-01',
+    end_date: '2024-09-30', 
+    timezone: 'Europe/Rome',
+    video_url: null,
+    qr_code_url: '/static/qr/pizza-settembre-qr.png',
+    printable_pdf_url: '/static/pdf/pizza-settembre-materials.pdf',
+    landing_page_slug: 'promo-pizza-settembre-1',
+    total_qr_scans: 1247,
+    total_games_played: 1198,
+    total_prizes_won: 187,
+    conversion_rate: 15.6,
+    created_at: '2024-09-01T10:00:00Z',
+    updated_at: '2024-09-15T14:30:00Z',
+    prize_count: 3
+  },
+  {
+    id: 2,
+    client_id: 1, // Pizzeria Mario  
+    campaign_name: 'Dolci Estate',
+    campaign_description: 'Promozione estiva per dolci e dessert',
+    is_active: false,
+    start_date: '2024-08-01',
+    end_date: '2024-08-31',
+    timezone: 'Europe/Rome', 
+    video_url: null,
+    qr_code_url: '/static/qr/dolci-estate-qr.png',
+    printable_pdf_url: '/static/pdf/dolci-estate-materials.pdf',
+    landing_page_slug: 'dolci-estate-2',
+    total_qr_scans: 892,
+    total_games_played: 856,
+    total_prizes_won: 134,
+    conversion_rate: 15.6,
+    created_at: '2024-08-01T09:00:00Z',
+    updated_at: '2024-08-31T18:00:00Z',
+    prize_count: 2
+  },
+  {
+    id: 3,
+    client_id: 2, // Salone Laura
+    campaign_name: 'Trattamenti Autunnali',
+    campaign_description: 'Campagna per promuovere i nuovi trattamenti autunnali',
+    is_active: true,
+    start_date: '2024-09-15',
+    end_date: '2024-10-15',
+    timezone: 'Europe/Rome',
+    video_url: null,
+    qr_code_url: '/static/qr/trattamenti-autunno-qr.png', 
+    printable_pdf_url: '/static/pdf/trattamenti-autunno-materials.pdf',
+    landing_page_slug: 'trattamenti-autunnali-3',
+    total_qr_scans: 456,
+    total_games_played: 423,
+    total_prizes_won: 68,
+    conversion_rate: 16.1,
+    created_at: '2024-09-15T11:00:00Z',
+    updated_at: '2024-09-20T16:45:00Z',
+    prize_count: 4
+  }
+];
