@@ -3,25 +3,60 @@
 class ClientDashboard {
     constructor() {
         this.currentView = 'overview';
+        this.isInitializing = false;
+        this.isInitialized = false;
         this.init();
     }
 
     async init() {
-        // Check authentication
-        if (!AuthManager.isAuthenticated()) {
-            window.location.href = '/';
+        // Prevent multiple initializations
+        if (this.isInitializing || this.isInitialized) {
+            console.log('Dashboard already initializing or initialized');
             return;
         }
 
-        const userData = AuthManager.getUserData();
-        if (!userData || userData.role !== 'commercial_client') {
-            AuthManager.logout();
-            return;
-        }
+        try {
+            this.isInitializing = true;
+            console.log('🔄 Initializing ClientDashboard...');
 
-        this.renderLayout();
-        this.loadOverviewData();
-        this.setupEventListeners();
+            // Show loading immediately
+            this.showLoading();
+
+            // Check authentication with delay to ensure DOM is ready
+            await new Promise(resolve => setTimeout(resolve, 100));
+
+            if (!AuthManager.isAuthenticated()) {
+                console.log('❌ Not authenticated, redirecting to login...');
+                window.location.href = '/';
+                return;
+            }
+
+            const userData = AuthManager.getUserData();
+            if (!userData || userData.role !== 'commercial_client') {
+                console.log('❌ Invalid user role, logging out...');
+                AuthManager.logout();
+                return;
+            }
+
+            console.log('✅ Authentication valid, rendering dashboard...');
+
+            // Render dashboard with error handling
+            await this.renderLayout();
+            await this.loadOverviewData();
+            this.setupEventListeners();
+            
+            // Hide loading
+            this.hideLoading();
+            
+            this.isInitialized = true;
+            console.log('✅ Dashboard initialization completed');
+
+        } catch (error) {
+            console.error('❌ Dashboard initialization error:', error);
+            this.showError('Errore durante il caricamento della dashboard. Riprova.');
+        } finally {
+            this.isInitializing = false;
+        }
     }
 
     renderLayout() {
@@ -262,9 +297,72 @@ class ClientDashboard {
     showAnalyticsModal() {
         alert('🚧 Funzionalità "Analytics" in sviluppo\\n\\nCaratteristiche future:\\n- Grafici interattivi con Chart.js\\n- ROI e conversioni dettagliate\\n- Analisi geografica giocatori\\n- Trends temporali');
     }
+
+    showLoading() {
+        const container = document.getElementById('client-dashboard');
+        container.innerHTML = `
+            <div class="flex items-center justify-center min-h-screen bg-gray-50">
+                <div class="text-center">
+                    <div class="animate-spin rounded-full h-16 w-16 border-b-2 border-blue-600 mx-auto mb-4"></div>
+                    <h2 class="text-xl font-semibold text-gray-700 mb-2">Caricamento Dashboard</h2>
+                    <p class="text-gray-500">Preparando i tuoi dati...</p>
+                </div>
+            </div>
+        `;
+    }
+
+    hideLoading() {
+        // Loading will be replaced by renderLayout
+    }
+
+    showError(message) {
+        const container = document.getElementById('client-dashboard');
+        container.innerHTML = `
+            <div class="flex items-center justify-center min-h-screen bg-gray-50">
+                <div class="text-center max-w-md mx-auto">
+                    <div class="text-red-500 text-6xl mb-4">⚠️</div>
+                    <h2 class="text-xl font-semibold text-gray-700 mb-2">Errore di Caricamento</h2>
+                    <p class="text-gray-500 mb-4">${message}</p>
+                    <button onclick="window.location.reload()" 
+                            class="bg-blue-500 hover:bg-blue-600 text-white px-6 py-2 rounded-lg transition-colors">
+                        Riprova
+                    </button>
+                </div>
+            </div>
+        `;
+    }
 }
 
 // Initialize client dashboard when DOM is loaded
-document.addEventListener('DOMContentLoaded', function() {
-    window.clientDashboard = new ClientDashboard();
-});
+function initializeDashboard() {
+    // Prevent multiple initializations
+    if (window.clientDashboard) {
+        console.log('Dashboard already exists, skipping initialization');
+        return;
+    }
+
+    try {
+        console.log('🚀 Starting dashboard initialization...');
+        
+        if (document.readyState === 'loading') {
+            console.log('⏳ DOM still loading, waiting for DOMContentLoaded...');
+            document.addEventListener('DOMContentLoaded', () => {
+                if (!window.clientDashboard) {
+                    window.clientDashboard = new ClientDashboard();
+                }
+            });
+        } else {
+            console.log('✅ DOM ready, initializing immediately');
+            window.clientDashboard = new ClientDashboard();
+        }
+    } catch (error) {
+        console.error('❌ Error initializing dashboard:', error);
+        // No automatic retry to prevent loops
+    }
+}
+
+// Start initialization only once
+if (!window.dashboardInitialized) {
+    window.dashboardInitialized = true;
+    initializeDashboard();
+}

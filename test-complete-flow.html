@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Flusso Completo - GrattaVinci Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px; 
+            max-width: 800px; 
+            margin: 0 auto; 
+        }
+        .step { 
+            margin: 20px 0; 
+            padding: 15px; 
+            border: 1px solid #ddd; 
+            border-radius: 8px; 
+            background: #f9f9f9; 
+        }
+        button { 
+            padding: 10px 20px; 
+            margin: 5px; 
+            background: #007bff; 
+            color: white; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+        }
+        button:hover { background: #0056b3; }
+        button:disabled { background: #ccc; cursor: not-allowed; }
+        .result { 
+            margin: 10px 0; 
+            padding: 10px; 
+            background: #fff; 
+            border-radius: 5px; 
+            border-left: 4px solid #007bff; 
+        }
+        .success { border-left-color: #28a745; }
+        .error { border-left-color: #dc3545; }
+        pre { background: #f8f9fa; padding: 10px; border-radius: 4px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🎯 Test Flusso Completo - GrattaVinci Pro</h1>
+    <p>Test del sistema completo per verificare che il loop di refresh sia risolto</p>
+
+    <div class="step">
+        <h3>Step 1: Pulizia</h3>
+        <button onclick="clearAll()">🗑️ Cancella tutto</button>
+        <div id="clearResult" class="result"></div>
+    </div>
+
+    <div class="step">
+        <h3>Step 2: Login</h3>
+        <button onclick="doLogin()">🔐 Login come Mario</button>
+        <div id="loginResult" class="result"></div>
+    </div>
+
+    <div class="step">
+        <h3>Step 3: Verifica Token</h3>
+        <button onclick="verifyToken()">✅ Verifica Autenticazione</button>
+        <div id="tokenResult" class="result"></div>
+    </div>
+
+    <div class="step">
+        <h3>Step 4: Test Dashboard</h3>
+        <button onclick="openDashboard()">🏪 Apri Dashboard (Nuova Tab)</button>
+        <button onclick="testDashboardAPI()">🔍 Test Dashboard API</button>
+        <div id="dashboardResult" class="result"></div>
+    </div>
+
+    <div class="step">
+        <h3>Step 5: Simula Click su Dashboard</h3>
+        <p>Dopo aver aperto la dashboard, dovrebbe essere stabile e permettere i click sui pulsanti.</p>
+        <div id="simulateResult" class="result">
+            ✅ Se la dashboard non si aggiorna continuamente, il problema è risolto!
+        </div>
+    </div>
+
+    <script>
+        const BASE_URL = 'https://3000-ibkn3dwny88xeybvzzppx-6532622b.e2b.dev';
+
+        function clearAll() {
+            localStorage.clear();
+            sessionStorage.clear();
+            document.getElementById('clearResult').innerHTML = '🗑️ Storage locale cancellato';
+            document.getElementById('clearResult').className = 'result success';
+        }
+
+        async function doLogin() {
+            try {
+                document.getElementById('loginResult').innerHTML = '⏳ Effettuando login...';
+                
+                const response = await axios.post(`${BASE_URL}/api/auth/login`, {
+                    email: 'mario@pizzeria.com',
+                    password: 'demo123',
+                    role: 'commercial_client'
+                });
+                
+                if (response.data.success) {
+                    localStorage.setItem('auth_token', response.data.token);
+                    localStorage.setItem('user_data', JSON.stringify(response.data.user));
+                    
+                    document.getElementById('loginResult').innerHTML = `
+                        ✅ Login effettuato con successo!
+                        <pre>${JSON.stringify(response.data.user, null, 2)}</pre>
+                    `;
+                    document.getElementById('loginResult').className = 'result success';
+                } else {
+                    document.getElementById('loginResult').innerHTML = '❌ Login fallito: ' + response.data.error;
+                    document.getElementById('loginResult').className = 'result error';
+                }
+            } catch (error) {
+                document.getElementById('loginResult').innerHTML = '❌ Errore: ' + error.message;
+                document.getElementById('loginResult').className = 'result error';
+            }
+        }
+
+        function verifyToken() {
+            const token = localStorage.getItem('auth_token');
+            const userData = localStorage.getItem('user_data');
+            
+            if (token && userData) {
+                try {
+                    const user = JSON.parse(userData);
+                    document.getElementById('tokenResult').innerHTML = `
+                        ✅ Autenticato come: ${user.name}
+                        <br>Ruolo: ${user.role}
+                        <br>Token: ${token.substring(0, 50)}...
+                    `;
+                    document.getElementById('tokenResult').className = 'result success';
+                } catch (e) {
+                    document.getElementById('tokenResult').innerHTML = '❌ Dati utente corrotti';
+                    document.getElementById('tokenResult').className = 'result error';
+                }
+            } else {
+                document.getElementById('tokenResult').innerHTML = '❌ Non autenticato';
+                document.getElementById('tokenResult').className = 'result error';
+            }
+        }
+
+        function openDashboard() {
+            const token = localStorage.getItem('auth_token');
+            if (!token) {
+                alert('Fai prima il login!');
+                return;
+            }
+            
+            window.open(`${BASE_URL}/dashboard`, '_blank');
+            document.getElementById('dashboardResult').innerHTML = '📱 Dashboard aperta in nuova tab - verifica che non si aggiorni continuamente';
+            document.getElementById('dashboardResult').className = 'result';
+        }
+
+        async function testDashboardAPI() {
+            try {
+                document.getElementById('dashboardResult').innerHTML = '⏳ Testando dashboard...';
+                
+                const response = await axios.get(`${BASE_URL}/dashboard`);
+                
+                document.getElementById('dashboardResult').innerHTML = `
+                    ✅ Dashboard API funzionante (${response.status})
+                    <br>Content-Type: ${response.headers['content-type']}
+                `;
+                document.getElementById('dashboardResult').className = 'result success';
+            } catch (error) {
+                document.getElementById('dashboardResult').innerHTML = '❌ Errore dashboard: ' + error.message;
+                document.getElementById('dashboardResult').className = 'result error';
+            }
+        }
+
+        // Auto-check on load
+        window.onload = function() {
+            verifyToken();
+        };
+    </script>
+</body>
+</html>

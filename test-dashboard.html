@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Dashboard GrattaVinci</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+        .result { margin: 10px 0; padding: 10px; background: #f8f9fa; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <h1>🎯 Test Dashboard GrattaVinci Pro</h1>
+    
+    <div>
+        <h2>🔐 Autenticazione</h2>
+        <button onclick="doLogin()">1. Login come Mario (Pizzeria)</button>
+        <button onclick="clearAuth()">2. Cancella Autenticazione</button>
+        <div id="authResult" class="result"></div>
+    </div>
+
+    <div>
+        <h2>🏪 Dashboard</h2>
+        <button onclick="openDashboard()">3. Vai alla Dashboard</button>
+        <button onclick="testDashboardDirect()">4. Test Dashboard Diretto</button>
+        <div id="dashboardResult" class="result"></div>
+    </div>
+
+    <div>
+        <h2>📊 Status</h2>
+        <button onclick="checkAuthStatus()">Controlla Stato Auth</button>
+        <div id="statusResult" class="result"></div>
+    </div>
+
+    <script>
+        const BASE_URL = 'https://3000-ibkn3dwny88xeybvzzppx-6532622b.e2b.dev';
+
+        async function doLogin() {
+            try {
+                document.getElementById('authResult').innerHTML = '⏳ Effettuando login...';
+                
+                const response = await axios.post(`${BASE_URL}/api/auth/login`, {
+                    email: 'mario@pizzeria.com',
+                    password: 'demo123',
+                    role: 'commercial_client'
+                });
+                
+                if (response.data.success) {
+                    localStorage.setItem('auth_token', response.data.token);
+                    localStorage.setItem('user_data', JSON.stringify(response.data.user));
+                    document.getElementById('authResult').innerHTML = '✅ Login effettuato! Token salvato.<br><pre>' + JSON.stringify(response.data.user, null, 2) + '</pre>';
+                } else {
+                    document.getElementById('authResult').innerHTML = '❌ Login fallito: ' + response.data.error;
+                }
+            } catch (error) {
+                document.getElementById('authResult').innerHTML = '❌ Errore: ' + error.message;
+            }
+        }
+        
+        function clearAuth() {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('user_data');
+            document.getElementById('authResult').innerHTML = '🗑️ Autenticazione cancellata.';
+        }
+        
+        function openDashboard() {
+            window.open(`${BASE_URL}/dashboard`, '_blank');
+        }
+        
+        async function testDashboardDirect() {
+            try {
+                document.getElementById('dashboardResult').innerHTML = '⏳ Testando dashboard...';
+                
+                const response = await axios.get(`${BASE_URL}/dashboard`);
+                
+                document.getElementById('dashboardResult').innerHTML = '✅ Dashboard accessibile (HTTP ' + response.status + ')';
+            } catch (error) {
+                document.getElementById('dashboardResult').innerHTML = '❌ Errore dashboard: ' + error.message;
+            }
+        }
+        
+        function checkAuthStatus() {
+            const token = localStorage.getItem('auth_token');
+            const user = localStorage.getItem('user_data');
+            
+            if (token && user) {
+                const userData = JSON.parse(user);
+                document.getElementById('statusResult').innerHTML = `
+                    ✅ Autenticato come: ${userData.name} (${userData.role})
+                    <br>Token: ${token.substring(0, 20)}...
+                `;
+            } else {
+                document.getElementById('statusResult').innerHTML = '❌ Non autenticato';
+            }
+        }
+
+        // Auto-check status on load
+        window.onload = function() {
+            checkAuthStatus();
+        };
+    </script>
+</body>
+</html>

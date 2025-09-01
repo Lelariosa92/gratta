@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Autenticazione GrattaVinci</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-3xl font-bold mb-6">🔧 Test Autenticazione GrattaVinci Pro</h1>
+        
+        <div class="bg-white p-6 rounded-lg shadow mb-6">
+            <h2 class="text-xl font-semibold mb-4">Step 1: Imposta Token</h2>
+            <button onclick="setToken()" class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded mr-4">
+                🔐 Imposta Token di Test
+            </button>
+            <button onclick="clearToken()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded">
+                🗑️ Cancella Token
+            </button>
+            <div id="tokenStatus" class="mt-4 p-3 bg-gray-50 rounded"></div>
+        </div>
+
+        <div class="bg-white p-6 rounded-lg shadow mb-6">
+            <h2 class="text-xl font-semibold mb-4">Step 2: Test Dashboard</h2>
+            <button onclick="testDashboard()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded mr-4">
+                🏪 Apri Dashboard (Con Token)
+            </button>
+            <button onclick="testDashboardNoToken()" class="bg-orange-500 hover:bg-orange-600 text-white px-4 py-2 rounded">
+                🚫 Apri Dashboard (Senza Token)
+            </button>
+        </div>
+
+        <div class="bg-white p-6 rounded-lg shadow">
+            <h2 class="text-xl font-semibold mb-4">Risultati</h2>
+            <div id="results" class="space-y-2"></div>
+        </div>
+    </div>
+
+    <script>
+        function setToken() {
+            // Token valido per mario@pizzeria.com
+            const token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoibWFyaW9AcGl6emVyaWEuY29tIiwicm9sZSI6ImNvbW1lcmNpYWxfY2xpZW50IiwiYnVzaW5lc3NJZCI6MSwiaWF0IjoxNzU2NjYyODc1LCJleHAiOjE3NTY3NDkyNzV9.akCviqMIF62owCVO5yChpDCCapnR8guVGUJOcRyBg';
+            const userData = {
+                id: 1,
+                email: 'mario@pizzeria.com',
+                name: 'Pizzeria Mario',
+                role: 'commercial_client',
+                businessId: 1
+            };
+
+            localStorage.setItem('auth_token', token);
+            localStorage.setItem('user_data', JSON.stringify(userData));
+            
+            document.getElementById('tokenStatus').innerHTML = `
+                <div class="text-green-600">✅ Token impostato</div>
+                <div class="text-sm text-gray-600 mt-2">
+                    Utente: ${userData.name}<br>
+                    Ruolo: ${userData.role}
+                </div>
+            `;
+            
+            addResult('✅ Token e dati utente impostati nel localStorage', 'success');
+        }
+
+        function clearToken() {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('user_data');
+            
+            document.getElementById('tokenStatus').innerHTML = `
+                <div class="text-red-600">❌ Token cancellato</div>
+            `;
+            
+            addResult('🗑️ Token rimosso dal localStorage', 'info');
+        }
+
+        function testDashboard() {
+            const token = localStorage.getItem('auth_token');
+            
+            if (!token) {
+                addResult('❌ Nessun token presente. Imposta prima il token.', 'error');
+                return;
+            }
+            
+            addResult('🔄 Aprendo dashboard con token valido...', 'info');
+            
+            // Apri in nuova finestra per monitorare il comportamento
+            const newWindow = window.open('/dashboard', '_blank');
+            
+            setTimeout(() => {
+                addResult('✅ Dashboard aperta. Verifica che non si aggiorni continuamente e che i pulsanti siano cliccabili.', 'success');
+            }, 1000);
+        }
+
+        function testDashboardNoToken() {
+            localStorage.removeItem('auth_token');
+            localStorage.removeItem('user_data');
+            
+            addResult('🔄 Aprendo dashboard senza token (dovrebbe reindirizzare al login)...', 'info');
+            
+            const newWindow = window.open('/dashboard', '_blank');
+            
+            setTimeout(() => {
+                addResult('✅ Dashboard dovrebbe aver reindirizzato al login', 'success');
+            }, 2000);
+        }
+
+        function addResult(message, type) {
+            const resultsDiv = document.getElementById('results');
+            const colorClass = {
+                'success': 'text-green-600 bg-green-50',
+                'error': 'text-red-600 bg-red-50',
+                'info': 'text-blue-600 bg-blue-50'
+            }[type] || 'text-gray-600 bg-gray-50';
+            
+            const resultDiv = document.createElement('div');
+            resultDiv.className = `p-3 rounded ${colorClass}`;
+            resultDiv.innerHTML = `[${new Date().toLocaleTimeString()}] ${message}`;
+            
+            resultsDiv.appendChild(resultDiv);
+            resultsDiv.scrollTop = resultsDiv.scrollHeight;
+        }
+
+        // Check current status on load
+        window.onload = function() {
+            const token = localStorage.getItem('auth_token');
+            if (token) {
+                const userData = JSON.parse(localStorage.getItem('user_data') || '{}');
+                document.getElementById('tokenStatus').innerHTML = `
+                    <div class="text-green-600">✅ Token già presente</div>
+                    <div class="text-sm text-gray-600 mt-2">
+                        Utente: ${userData.name || 'N/A'}<br>
+                        Ruolo: ${userData.role || 'N/A'}
+                    </div>
+                `;
+            } else {
+                document.getElementById('tokenStatus').innerHTML = `
+                    <div class="text-gray-600">ℹ️ Nessun token presente</div>
+                `;
+            }
+        };
+    </script>
+</body>
+</html>

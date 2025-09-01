@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Login</title>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+</head>
+<body>
+    <h1>Test Login GrattaVinci</h1>
+    <button onclick="doLogin()">Login come Mario (Pizzeria)</button>
+    <button onclick="checkDashboard()">Vai alla Dashboard</button>
+    <div id="result"></div>
+
+    <script>
+        async function doLogin() {
+            try {
+                const response = await axios.post('https://3000-ibkn3dwny88xeybvzzppx-6532622b.e2b.dev/api/auth/login', {
+                    email: 'mario@pizzeria.com',
+                    password: 'demo123',
+                    role: 'commercial_client'
+                });
+                
+                if (response.data.success) {
+                    localStorage.setItem('auth_token', response.data.token);
+                    localStorage.setItem('user_data', JSON.stringify(response.data.user));
+                    document.getElementById('result').innerHTML = '✅ Login effettuato! Token salvato.';
+                } else {
+                    document.getElementById('result').innerHTML = '❌ Login fallito: ' + response.data.error;
+                }
+            } catch (error) {
+                document.getElementById('result').innerHTML = '❌ Errore: ' + error.message;
+            }
+        }
+        
+        function checkDashboard() {
+            window.open('https://3000-ibkn3dwny88xeybvzzppx-6532622b.e2b.dev/dashboard', '_blank');
+        }
+    </script>
+</body>
+</html>
