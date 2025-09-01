@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test QR Generation - GrattaVinci Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-md mx-auto bg-white rounded-lg shadow-md p-6">
+        <h1 class="text-xl font-bold mb-4">🔧 Test QR Generation</h1>
+        
+        <div class="space-y-4">
+            <button id="test-api" class="w-full bg-blue-500 text-white px-4 py-2 rounded">
+                Test API Call
+            </button>
+            
+            <button id="test-qrcode-lib" class="w-full bg-green-500 text-white px-4 py-2 rounded">
+                Test QRCode.js Library
+            </button>
+            
+            <div id="results" class="mt-4 p-4 bg-gray-50 rounded">
+                <p>Clicca i bottoni sopra per testare...</p>
+            </div>
+            
+            <div id="qr-display" class="text-center mt-4"></div>
+        </div>
+    </div>
+
+    <script>
+        const results = document.getElementById('results');
+        const qrDisplay = document.getElementById('qr-display');
+
+        document.getElementById('test-api').onclick = async function() {
+            results.innerHTML = '<p>🔄 Testing API...</p>';
+            
+            try {
+                const response = await fetch('/api/campaigns/1/qr-codes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        position_name: 'Test Location',
+                        position_description: 'Test QR Code',
+                        physical_location: 'Test Position',
+                        qr_size: 200,
+                        logo_embedded: false
+                    })
+                });
+                
+                const result = await response.json();
+                results.innerHTML = '<p>✅ API Response:</p><pre class="text-xs">' + JSON.stringify(result, null, 2) + '</pre>';
+            } catch (error) {
+                results.innerHTML = '<p>❌ API Error: ' + error.message + '</p>';
+            }
+        };
+
+        document.getElementById('test-qrcode-lib').onclick = function() {
+            results.innerHTML = '<p>🔄 Testing QRCode.js...</p>';
+            qrDisplay.innerHTML = '';
+            
+            try {
+                if (typeof QRCode === 'undefined') {
+                    results.innerHTML = '<p>❌ QRCode library not loaded</p>';
+                    return;
+                }
+                
+                const canvas = document.createElement('canvas');
+                QRCode.toCanvas(canvas, 'https://test-url.com/play/campaign', {
+                    width: 200,
+                    margin: 2
+                }, function(error) {
+                    if (error) {
+                        results.innerHTML = '<p>❌ QRCode Error: ' + error.message + '</p>';
+                    } else {
+                        results.innerHTML = '<p>✅ QRCode.js working correctly!</p>';
+                        qrDisplay.appendChild(canvas);
+                    }
+                });
+            } catch (error) {
+                results.innerHTML = '<p>❌ QRCode Exception: ' + error.message + '</p>';
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test QR Visuale - GrattaVinci Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/qrcode-real.js"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-2xl mx-auto bg-white rounded-lg shadow-md p-6">
+        <h1 class="text-xl font-bold mb-4">🎨 Test QR Visuale</h1>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-2">URL da convertire in QR:</label>
+                <input type="text" id="qr-url" value="https://webapp.pages.dev/play/promo-pizza-settembre-1" 
+                       class="w-full p-3 border rounded-lg">
+            </div>
+            
+            <div>
+                <label class="block text-sm font-medium mb-2">Dimensione:</label>
+                <select id="qr-size" class="w-full p-3 border rounded-lg">
+                    <option value="200">200x200px</option>
+                    <option value="300" selected>300x300px</option>
+                    <option value="400">400x400px</option>
+                </select>
+            </div>
+            
+            <button onclick="testGenerateQR()" class="w-full bg-blue-600 text-white font-semibold py-3 px-6 rounded-lg">
+                🎯 Genera QR Visuale
+            </button>
+        </div>
+        
+        <div class="mt-6">
+            <h2 class="text-lg font-semibold mb-4">Risultato:</h2>
+            <div id="qr-container" class="text-center p-6 border-2 border-dashed border-gray-300 rounded-lg">
+                <p class="text-gray-500">QR code apparirà qui</p>
+            </div>
+        </div>
+        
+        <div class="mt-4 space-y-2">
+            <button onclick="downloadQR()" id="download-btn" disabled class="w-full bg-green-600 text-white py-2 px-4 rounded disabled:bg-gray-400">
+                📥 Scarica PNG
+            </button>
+            <button onclick="printQR()" id="print-btn" disabled class="w-full bg-purple-600 text-white py-2 px-4 rounded disabled:bg-gray-400">
+                🖨️ Stampa QR
+            </button>
+        </div>
+        
+        <!-- Debug Logs -->
+        <div class="mt-6 bg-gray-100 p-4 rounded">
+            <h3 class="font-semibold mb-2">Debug Logs:</h3>
+            <div id="debug-logs" class="text-sm font-mono space-y-1 max-h-40 overflow-y-auto">
+                <div>🚀 Test QR inizializzato</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function debugLog(message) {
+            const logs = document.getElementById('debug-logs');
+            const timestamp = new Date().toLocaleTimeString();
+            const div = document.createElement('div');
+            div.textContent = timestamp + ' - ' + message;
+            logs.appendChild(div);
+            logs.scrollTop = logs.scrollHeight;
+            console.log(message);
+        }
+
+        function testGenerateQR() {
+            debugLog('🎯 Inizio generazione QR visuale');
+            
+            const url = document.getElementById('qr-url').value;
+            const size = parseInt(document.getElementById('qr-size').value);
+            
+            debugLog('📝 URL: ' + url);
+            debugLog('📏 Dimensione: ' + size + 'px');
+            
+            // Clear container
+            const container = document.getElementById('qr-container');
+            container.innerHTML = '<p class="text-blue-500">🔄 Generazione in corso...</p>';
+            
+            try {
+                // Check if QRCode is available
+                if (typeof QRCode === 'undefined') {
+                    debugLog('❌ QRCode library not found');
+                    container.innerHTML = '<p class="text-red-500">❌ QRCode library non trovata</p>';
+                    return;
+                }
+                
+                debugLog('✅ QRCode library trovata');
+                
+                // Create canvas
+                const canvas = document.createElement('canvas');
+                debugLog('📐 Canvas creato');
+                
+                // Generate QR
+                QRCode.toCanvas(canvas, url, {
+                    width: size,
+                    margin: 4,
+                    color: {
+                        dark: '#000000',
+                        light: '#FFFFFF'
+                    }
+                }, function(error) {
+                    if (error) {
+                        debugLog('❌ Errore generazione: ' + error.message);
+                        container.innerHTML = '<p class="text-red-500">❌ Errore: ' + error.message + '</p>';
+                    } else {
+                        debugLog('✅ QR generato con successo!');
+                        
+                        // Show canvas
+                        container.innerHTML = '';
+                        container.appendChild(canvas);
+                        
+                        // Enable buttons
+                        document.getElementById('download-btn').disabled = false;
+                        document.getElementById('print-btn').disabled = false;
+                        
+                        debugLog('🎨 QR visualizzato e pulsanti attivati');
+                    }
+                });
+                
+            } catch (error) {
+                debugLog('💥 Eccezione: ' + error.message);
+                container.innerHTML = '<p class="text-red-500">💥 Eccezione: ' + error.message + '</p>';
+            }
+        }
+
+        function downloadQR() {
+            debugLog('📥 Avvio download QR');
+            
+            const canvas = document.querySelector('#qr-container canvas');
+            if (!canvas) {
+                debugLog('❌ Canvas non trovato per download');
+                return;
+            }
+            
+            try {
+                const link = document.createElement('a');
+                link.download = 'qr-test-' + Date.now() + '.png';
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                
+                debugLog('✅ Download avviato: ' + link.download);
+            } catch (error) {
+                debugLog('❌ Errore download: ' + error.message);
+            }
+        }
+
+        function printQR() {
+            debugLog('🖨️ Avvio stampa QR');
+            
+            const canvas = document.querySelector('#qr-container canvas');
+            if (!canvas) {
+                debugLog('❌ Canvas non trovato per stampa');
+                return;
+            }
+            
+            try {
+                const printWindow = window.open('', '_blank');
+                const url = document.getElementById('qr-url').value;
+                
+                printWindow.document.write(`
+                    <html>
+                    <head>
+                        <title>Stampa QR Code</title>
+                        <style>
+                            body { text-align: center; padding: 20px; font-family: Arial, sans-serif; }
+                            .qr-code { margin: 20px 0; }
+                            .url { font-family: monospace; font-size: 12px; color: #666; margin-top: 10px; }
+                        </style>
+                    </head>
+                    <body>
+                        <h2>QR Code Test</h2>
+                        <div class="qr-code">
+                            <img src="${canvas.toDataURL()}" style="max-width:100%;">
+                        </div>
+                        <div class="url">${url}</div>
+                    </body>
+                    </html>
+                `);
+                
+                printWindow.document.close();
+                
+                setTimeout(() => {
+                    printWindow.print();
+                }, 500);
+                
+                debugLog('✅ Finestra di stampa aperta');
+                
+            } catch (error) {
+                debugLog('❌ Errore stampa: ' + error.message);
+            }
+        }
+
+        // Initialize
+        window.onload = function() {
+            debugLog('🚀 Pagina caricata, pronto per test');
+        };
+    </script>
+</body>
+</html>

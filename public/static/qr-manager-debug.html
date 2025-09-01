@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Manager Debug - GrattaVinci Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-4xl mx-auto">
+        <h1 class="text-2xl font-bold mb-6">🔧 QR Manager Debug</h1>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Form -->
+            <div class="bg-white rounded-lg p-6 shadow">
+                <h2 class="text-lg font-semibold mb-4">Genera QR Code</h2>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Campagna</label>
+                        <select id="campaign-select" class="w-full p-3 border rounded-lg">
+                            <option value="">Seleziona campagna</option>
+                            <option value="promo-pizza-settembre">Promo Pizza Settembre</option>
+                            <option value="dolci-estate">Dolci Estate</option>
+                        </select>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Posizione</label>
+                        <input type="text" id="location-input" placeholder="es. Bancone" class="w-full p-3 border rounded-lg">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium mb-2">Dimensione</label>
+                        <select id="qr-size" class="w-full p-3 border rounded-lg">
+                            <option value="200">Piccolo (200px)</option>
+                            <option value="300" selected>Medio (300px)</option>
+                            <option value="400">Grande (400px)</option>
+                        </select>
+                    </div>
+                    
+                    <button onclick="debugGenerateQR()" class="w-full bg-green-600 text-white font-semibold py-3 px-6 rounded-lg hover:bg-green-700">
+                        🎯 Genera QR Code
+                    </button>
+                </div>
+            </div>
+            
+            <!-- Preview -->
+            <div class="bg-white rounded-lg p-6 shadow">
+                <h2 class="text-lg font-semibold mb-4">Anteprima</h2>
+                
+                <div id="qr-preview" class="text-center p-8 border-2 border-dashed border-gray-300 rounded-lg mb-4">
+                    <div class="text-gray-500">
+                        <i class="fas fa-qrcode text-4xl mb-2"></i>
+                        <p>QR apparirà qui</p>
+                    </div>
+                </div>
+                
+                <div id="qr-info" class="text-sm text-gray-600">
+                    <div><strong>Status:</strong> <span id="status">In attesa...</span></div>
+                    <div><strong>URL:</strong> <span id="qr-url">-</span></div>
+                    <div><strong>Codice:</strong> <span id="qr-code">-</span></div>
+                </div>
+                
+                <div class="mt-4">
+                    <button onclick="downloadQR()" id="download-btn" disabled class="w-full bg-blue-600 text-white py-2 px-4 rounded hover:bg-blue-700 disabled:bg-gray-400">
+                        📥 Scarica PNG
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Logs -->
+        <div class="mt-6 bg-white rounded-lg p-6 shadow">
+            <h2 class="text-lg font-semibold mb-4">Debug Logs</h2>
+            <div id="debug-logs" class="bg-gray-100 p-4 rounded text-sm font-mono h-40 overflow-y-auto">
+                <div>🚀 Debug inizializzato</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Debug logging function
+        function debugLog(message) {
+            const logs = document.getElementById('debug-logs');
+            const timestamp = new Date().toLocaleTimeString();
+            logs.innerHTML += '<div>' + timestamp + ' - ' + message + '</div>';
+            logs.scrollTop = logs.scrollHeight;
+            console.log(message);
+        }
+
+        // Current QR data
+        let currentQRData = null;
+
+        // Initialize page
+        document.addEventListener('DOMContentLoaded', function() {
+            debugLog('✅ Page loaded, DOM ready');
+            updateStatus('Pronto per generare QR');
+        });
+
+        function updateStatus(message) {
+            document.getElementById('status').textContent = message;
+            debugLog('📊 Status: ' + message);
+        }
+
+        async function debugGenerateQR() {
+            debugLog('🎯 debugGenerateQR() chiamata');
+            
+            try {
+                // Get form values
+                const campaign = document.getElementById('campaign-select').value;
+                const location = document.getElementById('location-input').value;
+                const size = document.getElementById('qr-size').value;
+                
+                debugLog('📝 Form data: campaign=' + campaign + ', location=' + location + ', size=' + size);
+                
+                // Validate
+                if (!campaign) {
+                    updateStatus('❌ Seleziona una campagna');
+                    return;
+                }
+                
+                if (!location) {
+                    updateStatus('❌ Inserisci una posizione');
+                    return;
+                }
+                
+                updateStatus('🔄 Chiamata API...');
+                
+                // Map campaign to ID
+                const campaignMapping = {
+                    'promo-pizza-settembre': 1,
+                    'dolci-estate': 2
+                };
+                const campaignId = campaignMapping[campaign] || 1;
+                
+                debugLog('🔗 Campaign ID mapping: ' + campaign + ' -> ' + campaignId);
+                
+                // Prepare API data
+                const apiData = {
+                    position_name: location,
+                    position_description: 'QR Code per ' + location,
+                    physical_location: location,
+                    qr_size: parseInt(size),
+                    logo_embedded: false
+                };
+                
+                debugLog('📦 API data: ' + JSON.stringify(apiData));
+                
+                // Call API
+                const apiUrl = '/api/campaigns/' + campaignId + '/qr-codes';
+                debugLog('🚀 Calling API: ' + apiUrl);
+                
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(apiData)
+                });
+                
+                debugLog('📡 Response status: ' + response.status);
+                
+                if (!response.ok) {
+                    throw new Error('HTTP ' + response.status + ': ' + response.statusText);
+                }
+                
+                const result = await response.json();
+                debugLog('✅ API response: ' + JSON.stringify(result, null, 2));
+                
+                if (result.success) {
+                    updateStatus('✅ QR generato: ' + result.qr_code.short_code);
+                    
+                    // Update info
+                    document.getElementById('qr-url').textContent = result.qr_code.target_url;
+                    document.getElementById('qr-code').textContent = result.qr_code.short_code;
+                    
+                    // Store for download
+                    currentQRData = result.qr_code;
+                    
+                    // Generate visual QR
+                    await generateVisualQR(result.qr_code.target_url, parseInt(size));
+                    
+                } else {
+                    updateStatus('❌ API error: ' + (result.error || 'Unknown'));
+                    debugLog('❌ API returned error: ' + JSON.stringify(result));
+                }
+                
+            } catch (error) {
+                updateStatus('❌ Error: ' + error.message);
+                debugLog('💥 Exception: ' + error.message);
+                console.error('Full error:', error);
+            }
+        }
+
+        async function generateVisualQR(url, size) {
+            debugLog('🎨 Generating visual QR for: ' + url + ' (size: ' + size + ')');
+            
+            try {
+                if (typeof QRCode === 'undefined') {
+                    debugLog('❌ QRCode library not loaded');
+                    document.getElementById('qr-preview').innerHTML = 
+                        '<div class="text-center p-4"><i class="fas fa-qrcode text-6xl text-green-500 mb-2"></i><br><strong>QR Code Generated</strong><br><small>Visual preview not available</small></div>';
+                    return;
+                }
+                
+                const canvas = document.createElement('canvas');
+                
+                QRCode.toCanvas(canvas, url, {
+                    width: size,
+                    margin: 2,
+                    color: {
+                        dark: '#000000',
+                        light: '#FFFFFF'
+                    }
+                }, function(error) {
+                    if (error) {
+                        debugLog('❌ QRCode.js error: ' + error.message);
+                        document.getElementById('qr-preview').innerHTML = 
+                            '<div class="text-center p-4 text-red-500"><i class="fas fa-exclamation-triangle text-4xl mb-2"></i><br>Visual generation failed</div>';
+                    } else {
+                        debugLog('✅ Visual QR generated successfully');
+                        document.getElementById('qr-preview').innerHTML = '';
+                        document.getElementById('qr-preview').appendChild(canvas);
+                        
+                        // Enable download
+                        document.getElementById('download-btn').disabled = false;
+                    }
+                });
+                
+            } catch (error) {
+                debugLog('💥 Visual QR exception: ' + error.message);
+                document.getElementById('qr-preview').innerHTML = 
+                    '<div class="text-center p-4 text-red-500"><i class="fas fa-exclamation-triangle text-4xl mb-2"></i><br>Generation failed</div>';
+            }
+        }
+
+        function downloadQR() {
+            debugLog('📥 downloadQR() called');
+            
+            const canvas = document.querySelector('#qr-preview canvas');
+            if (!canvas) {
+                debugLog('❌ No canvas found for download');
+                updateStatus('❌ Nessun QR da scaricare');
+                return;
+            }
+            
+            const link = document.createElement('a');
+            link.download = 'qr-code-' + (currentQRData?.short_code || Date.now()) + '.png';
+            link.href = canvas.toDataURL();
+            link.click();
+            
+            debugLog('✅ Download initiated: ' + link.download);
+            updateStatus('✅ Download avviato');
+        }
+    </script>
+</body>
+</html>

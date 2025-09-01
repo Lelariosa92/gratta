@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test QR Generation</title>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+</head>
+<body>
+    <h1>Test QR Generation</h1>
+    <div id="result"></div>
+    
+    <script>
+        async function testQRGeneration() {
+            console.log('🧪 Testing QR Generation API...');
+            
+            try {
+                const qrData = {
+                    position_name: 'Test da Browser',
+                    position_description: 'QR Code di test',
+                    physical_location: 'Test location',
+                    qr_size: 300,
+                    logo_embedded: false
+                };
+                
+                console.log('📦 Sending data:', qrData);
+                
+                const response = await fetch('/api/campaigns/1/qr-codes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(qrData)
+                });
+                
+                console.log('📡 Response status:', response.status);
+                const result = await response.json();
+                console.log('📄 API result:', result);
+                
+                if (result.success) {
+                    // Test QRCode.js
+                    console.log('🎨 Testing QRCode.js library...');
+                    
+                    if (typeof QRCode === 'undefined') {
+                        document.getElementById('result').innerHTML = '❌ QRCode library not loaded';
+                        return;
+                    }
+                    
+                    const canvas = document.createElement('canvas');
+                    QRCode.toCanvas(canvas, result.qr_code.target_url, {
+                        width: 300,
+                        margin: 2
+                    }, function (error) {
+                        if (error) {
+                            console.error('QRCode error:', error);
+                            document.getElementById('result').innerHTML = '❌ QRCode generation failed: ' + error;
+                        } else {
+                            console.log('✅ QRCode generated successfully');
+                            document.getElementById('result').innerHTML = '✅ QR Code generated successfully<br>Code: ' + result.qr_code.short_code;
+                            document.getElementById('result').appendChild(canvas);
+                        }
+                    });
+                } else {
+                    document.getElementById('result').innerHTML = '❌ API failed: ' + result.error;
+                }
+                
+            } catch (error) {
+                console.error('Test error:', error);
+                document.getElementById('result').innerHTML = '❌ Test failed: ' + error;
+            }
+        }
+        
+        // Run test when page loads
+        window.addEventListener('load', testQRGeneration);
+    </script>
+</body>
+</html>
