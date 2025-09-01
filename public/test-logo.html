@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Logo Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-md mx-auto bg-white rounded-lg shadow p-6">
+        <h2 class="text-xl font-bold mb-4">Test Login e Logo</h2>
+        
+        <button onclick="simulateLogin()" class="w-full bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 mb-4">
+            Simula Login Pizzeria Mario
+        </button>
+        
+        <button onclick="goToDashboard()" class="w-full bg-green-500 text-white py-2 px-4 rounded hover:bg-green-600 mb-4">
+            Vai alla Dashboard
+        </button>
+        
+        <button onclick="clearData()" class="w-full bg-red-500 text-white py-2 px-4 rounded hover:bg-red-600 mb-4">
+            Pulisci Dati
+        </button>
+        
+        <div id="status" class="text-sm text-gray-600"></div>
+    </div>
+
+    <script>
+        function simulateLogin() {
+            // Simula il login con i dati reali del server
+            const userData = {
+                "id": 1,
+                "email": "mario@pizzeria.com", 
+                "name": "Pizzeria Mario",
+                "role": "commercial_client",
+                "businessId": 1
+            };
+            
+            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOjEsImVtYWlsIjoibWFyaW9AcGl6emVyaWEuY29tIiwicm9sZSI6ImNvbW1lcmNpYWxfY2xpZW50IiwiYnVzaW5lc3NJZCI6MSwiaWF0IjoxNzU2NzExODcyLCJleHAiOjE3NTY3OTgyNzJ9.qLhjUxNlpSwkx6Yvu0YLDLYMotFxhAlyhZgGJP7Mbw";
+            
+            localStorage.setItem('user_data', JSON.stringify(userData));
+            localStorage.setItem('auth_token', token);
+            
+            document.getElementById('status').innerHTML = '✅ Login simulato con successo!<br>User: ' + userData.name + '<br>Business ID: ' + userData.businessId;
+        }
+        
+        function goToDashboard() {
+            window.location.href = '/dashboard';
+        }
+        
+        function clearData() {
+            localStorage.removeItem('user_data');
+            localStorage.removeItem('auth_token');
+            document.getElementById('status').innerHTML = '🗑️ Dati rimossi dal localStorage';
+        }
+        
+        // Mostra stato corrente
+        const userData = localStorage.getItem('user_data');
+        if (userData) {
+            const user = JSON.parse(userData);
+            document.getElementById('status').innerHTML = '📋 Login esistente: ' + user.name;
+        } else {
+            document.getElementById('status').innerHTML = '❌ Nessun login presente';
+        }
+    </script>
+</body>
+</html>

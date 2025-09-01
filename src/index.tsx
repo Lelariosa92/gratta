@@ -21,6 +21,201 @@ app.use('/api/*', cors({
 // Servire file statici (loghi, template, CSS, JS)
 app.use('/static/*', serveStatic({ root: './public' }))
 
+// Route per demo completo con login e logo
+app.get('/demo-logo', (c) => {
+  const html = `<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Demo Logo Completo</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios@1.6.0/dist/axios.min.js"></script>
+</head>
+<body class="bg-gray-100 min-h-screen p-8">
+    <div class="max-w-2xl mx-auto">
+        <div class="bg-white rounded-lg shadow-lg p-8">
+            <h1 class="text-2xl font-bold mb-6 text-center">Demo Logo Completo</h1>
+            
+            <div class="mb-8 p-4 border rounded-lg">
+                <h3 class="font-semibold mb-4">Step 1: Login Real</h3>
+                <div class="grid grid-cols-2 gap-4">
+                    <button onclick="doLogin('mario@pizzeria.com', 'Pizzeria Mario')" 
+                            class="bg-red-500 text-white py-2 px-4 rounded hover:bg-red-600">
+                        Login Pizzeria Mario
+                    </button>
+                    <button onclick="doLogin('laura@salone.com', 'Salone Laura')" 
+                            class="bg-pink-500 text-white py-2 px-4 rounded hover:bg-pink-600">
+                        Login Salone Laura
+                    </button>
+                </div>
+            </div>
+
+            <div class="mb-8 p-4 border rounded-lg">
+                <h3 class="font-semibold mb-4">Step 2: Test API Profile</h3>
+                <button onclick="testProfileAPI()" 
+                        class="bg-purple-500 text-white py-2 px-4 rounded hover:bg-purple-600 mr-4">
+                    Test Profile API
+                </button>
+                <button onclick="goToDashboard()" 
+                        class="bg-green-500 text-white py-2 px-4 rounded hover:bg-green-600">
+                    Vai alla Dashboard
+                </button>
+            </div>
+
+            <div class="p-4 bg-gray-50 rounded-lg">
+                <h4 class="font-semibold mb-2">Status:</h4>
+                <div id="status" class="text-sm space-y-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        async function doLogin(email, businessName) {
+            document.getElementById('status').innerHTML = 'Attempting login for ' + businessName + '...';
+            
+            try {
+                const response = await axios.post('/api/auth/login', {
+                    email: email,
+                    password: 'demo123',
+                    role: 'commercial_client'
+                });
+                
+                if (response.data.success) {
+                    localStorage.setItem('user_data', JSON.stringify(response.data.user));
+                    localStorage.setItem('auth_token', response.data.token);
+                    
+                    document.getElementById('status').innerHTML = 'Login successful for ' + businessName + '!<br>Business ID: ' + response.data.user.businessId;
+                } else {
+                    document.getElementById('status').innerHTML = 'Login failed: ' + response.data.error;
+                }
+            } catch (error) {
+                document.getElementById('status').innerHTML = 'Login error: ' + error.message;
+            }
+        }
+        
+        async function testProfileAPI() {
+            const userData = localStorage.getItem('user_data');
+            if (!userData) {
+                document.getElementById('status').innerHTML = 'No user logged in. Please login first.';
+                return;
+            }
+            
+            const user = JSON.parse(userData);
+            const businessId = user.businessId || user.id;
+            
+            try {
+                const response = await axios.get('/api/client/' + businessId + '/profile');
+                document.getElementById('status').innerHTML = 'Profile API success!<br>Logo URL: ' + response.data.logo_url + '<br>Business: ' + response.data.business_name;
+            } catch (error) {
+                document.getElementById('status').innerHTML = 'Profile API error: ' + error.message;
+            }
+        }
+        
+        function goToDashboard() {
+            const userData = localStorage.getItem('user_data');
+            if (!userData) {
+                document.getElementById('status').innerHTML = 'No user logged in. Please login first.';
+                return;
+            }
+            
+            document.getElementById('status').innerHTML = 'Redirecting to dashboard...';
+            setTimeout(() => {
+                window.location.href = '/dashboard';
+            }, 1000);
+        }
+        
+        // Initialize
+        window.onload = function() {
+            const userData = localStorage.getItem('user_data');
+            if (userData) {
+                const user = JSON.parse(userData);
+                document.getElementById('status').innerHTML = 'Current user: ' + user.name + ' (ID: ' + (user.businessId || user.id) + ')';
+            } else {
+                document.getElementById('status').innerHTML = 'No user logged in. Please select a login option above.';
+            }
+        }
+    </script>
+</body>
+</html>`;
+  return c.html(html);
+})
+
+// Route per test logo
+app.get('/test-logo', (c) => {
+  return c.html(`
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Logo Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-md mx-auto bg-white rounded-lg shadow p-6">
+        <h2 class="text-xl font-bold mb-4">🎯 Test Login e Logo</h2>
+        
+        <button onclick="simulateLogin()" class="w-full bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 mb-4">
+            🍕 Simula Login Pizzeria Mario
+        </button>
+        
+        <button onclick="goToDashboard()" class="w-full bg-green-500 text-white py-2 px-4 rounded hover:bg-green-600 mb-4">
+            📊 Vai alla Dashboard
+        </button>
+        
+        <button onclick="clearData()" class="w-full bg-red-500 text-white py-2 px-4 rounded hover:bg-red-600 mb-4">
+            🗑️ Pulisci Dati
+        </button>
+        
+        <div id="status" class="text-sm text-gray-600 p-3 bg-gray-50 rounded"></div>
+    </div>
+
+    <script>
+        function simulateLogin() {
+            // Simula il login con i dati reali del server
+            const userData = {
+                "id": 1,
+                "email": "mario@pizzeria.com", 
+                "name": "Pizzeria Mario",
+                "role": "commercial_client",
+                "businessId": 1
+            };
+            
+            const token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.test_token";
+            
+            localStorage.setItem('user_data', JSON.stringify(userData));
+            localStorage.setItem('auth_token', token);
+            
+            document.getElementById('status').innerHTML = '✅ Login simulato con successo!<br><strong>User:</strong> ' + userData.name + '<br><strong>Business ID:</strong> ' + userData.businessId;
+        }
+        
+        function goToDashboard() {
+            window.location.href = '/dashboard';
+        }
+        
+        function clearData() {
+            localStorage.removeItem('user_data');
+            localStorage.removeItem('auth_token');
+            document.getElementById('status').innerHTML = '🗑️ Dati rimossi dal localStorage';
+        }
+        
+        // Mostra stato corrente
+        window.onload = function() {
+            const userData = localStorage.getItem('user_data');
+            if (userData) {
+                const user = JSON.parse(userData);
+                document.getElementById('status').innerHTML = '📋 <strong>Login esistente:</strong> ' + user.name + '<br><strong>Business ID:</strong> ' + (user.businessId || user.id);
+            } else {
+                document.getElementById('status').innerHTML = '❌ Nessun login presente<br>Clicca "Simula Login" per testare il logo';
+            }
+        }
+    </script>
+</body>
+</html>
+  `)
+})
+
 // ============================================
 // ROUTE API
 // ============================================
@@ -30,6 +225,51 @@ app.route('/api/auth', auth)
 
 // Super Admin Dashboard
 app.route('/api/admin', admin)
+
+// Client Profile API
+app.get('/api/client/:id/profile', async (c) => {
+  try {
+    const clientId = parseInt(c.req.param('id'));
+    const { DB } = c.env;
+    
+    // Try database first, fallback to mock data
+    try {
+      const result = await DB.prepare(`
+        SELECT id, business_name, logo_url, logo_format, primary_color, secondary_color, business_category
+        FROM commercial_clients 
+        WHERE id = ? AND is_active = TRUE
+      `).bind(clientId).first();
+      
+      if (result) {
+        return c.json(result);
+      }
+    } catch (dbError) {
+      console.log('Database not available, using mock data');
+    }
+    
+    // Fallback to mock data
+    const { MOCK_COMMERCIAL_CLIENTS } = await import('./utils/mock-data');
+    const client = MOCK_COMMERCIAL_CLIENTS.find(c => c.id === clientId);
+    
+    if (!client) {
+      return c.json({ error: 'Client not found' }, 404);
+    }
+    
+    return c.json({
+      id: client.id,
+      business_name: client.business_name,
+      logo_url: client.logo_url,
+      logo_format: client.logo_format,
+      primary_color: client.primary_color,
+      secondary_color: client.secondary_color,
+      business_category: client.business_category
+    });
+    
+  } catch (error) {
+    console.error('Error fetching client profile:', error);
+    return c.json({ error: 'Internal server error' }, 500);
+  }
+})
 
 // ============================================
 // DASHBOARD PAGES (SSR)
@@ -307,12 +547,13 @@ app.get('/dashboard', (c) => {
             <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div class="flex justify-between items-center py-4">
                     <div class="flex items-center">
-                        <div class="h-8 w-8 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full flex items-center justify-center mr-3">
+                        <!-- Logo Cliente Dinamico -->
+                        <div id="clientLogo" class="h-12 w-12 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-lg flex items-center justify-center mr-4 overflow-hidden">
                             <i class="fas fa-ticket-alt text-white"></i>
                         </div>
                         <div>
                             <h1 class="text-xl font-semibold text-gray-900">Dashboard Cliente</h1>
-                            <p class="text-sm text-gray-600">Benvenuto, Pizzeria Mario</p>
+                            <p id="clientWelcome" class="text-sm text-gray-600">Benvenuto, Cliente</p>
                         </div>
                     </div>
                     <div class="flex items-center space-x-4">
@@ -471,7 +712,54 @@ app.get('/dashboard', (c) => {
                 }
             }
 
-            console.log('✅ Dashboard statica caricata');
+            // Carica dati utente dal localStorage e imposta logo
+            function loadUserData() {
+                try {
+                    const userData = localStorage.getItem('user_data');
+                    if (userData) {
+                        const user = JSON.parse(userData);
+                        console.log('User data found:', user);
+                        
+                        // Aggiorna welcome message
+                        const welcomeEl = document.getElementById('clientWelcome');
+                        if (welcomeEl && user.name) {
+                            welcomeEl.textContent = \`Benvenuto, \${user.name}\`;
+                        }
+                        
+                        // Carica logo del cliente
+                        loadClientLogo(user.businessId || user.id);
+                    } else {
+                        console.log('No user data found, using defaults');
+                    }
+                } catch (error) {
+                    console.error('Error loading user data:', error);
+                }
+            }
+            
+            // Carica logo del cliente dal server
+            async function loadClientLogo(clientId) {
+                try {
+                    const response = await fetch(\`/api/client/\${clientId}/profile\`);
+                    if (response.ok) {
+                        const clientData = await response.json();
+                        if (clientData.logo_url) {
+                            const logoEl = document.getElementById('clientLogo');
+                            logoEl.innerHTML = \`<img src="\${clientData.logo_url}" alt="Logo" class="w-full h-full object-contain">\`;
+                            console.log('✅ Logo caricato:', clientData.logo_url);
+                        }
+                    } else {
+                        console.log('Client profile not found, using default logo');
+                    }
+                } catch (error) {
+                    console.error('Error loading client logo:', error);
+                    console.log('Using default logo due to error');
+                }
+            }
+            
+            // Inizializza dashboard
+            loadUserData();
+            
+            console.log('✅ Dashboard dinamica caricata');
             console.log('✅ NESSUN REFRESH AUTOMATICO');
             console.log('✅ Tutti i pulsanti sono cliccabili');
             console.log('🎉 PROBLEMA RISOLTO!');

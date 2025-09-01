@@ -1,0 +1,9 @@
+<svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+<rect width="100" height="100" rx="12" fill="#000000"/>
+<circle cx="50" cy="40" r="25" fill="#FFD700"/>
+<path d="M35 25c0-5 5-10 15-10s15 5 15 10c0 5-5 10-15 10s-15-5-15-10z" fill="#FF69B4"/>
+<path d="M40 50l5-3 5 3-2.5 8z" fill="#C0C0C0"/>
+<path d="M45 58h10v3H45z" fill="#C0C0C0"/>
+<text x="50" y="80" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#FFFFFF">SALONE</text>
+<text x="50" y="92" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#FFD700">LAURA</text>
+</svg>

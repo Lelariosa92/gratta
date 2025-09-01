@@ -1,0 +1,10 @@
+<svg width="100" height="100" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/www.w3.org/2000/svg">
+<rect width="100" height="100" rx="12" fill="#1E3A8A"/>
+<path d="M30 25h40l-5 15H35z" fill="#FFD700"/>
+<rect x="35" y="40" width="30" height="35" fill="#FFD700"/>
+<path d="M40 45v25M60 45v25" stroke="#1E3A8A" stroke-width="2"/>
+<circle cx="45" cy="50" r="2" fill="#1E3A8A"/>
+<circle cx="55" cy="50" r="2" fill="#1E3A8A"/>
+<text x="50" y="85" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#FFFFFF">FASHION</text>
+<text x="50" y="95" text-anchor="middle" font-family="Arial, sans-serif" font-size="9" font-weight="bold" fill="#FFD700">STORE</text>
+</svg>
