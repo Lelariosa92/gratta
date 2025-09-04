@@ -1332,10 +1332,24 @@ app.get('/qr-manager', (c) => {
                 updateQRPreview();
                 loadQRHistory();
                 
-                // Event listeners
+                // Event listeners for form elements
                 document.getElementById('campaign-select').onchange = updateQRPreview;
                 document.getElementById('location-input').oninput = updateQRPreview;
                 document.getElementById('qr-size').onchange = updateQRPreview;
+                
+                // Event listeners for buttons
+                document.getElementById('generate-qr-btn').addEventListener('click', generateQR);
+                document.getElementById('download-btn').addEventListener('click', downloadQR);
+                document.getElementById('print-btn').addEventListener('click', printQR);
+                document.getElementById('refresh-qr-btn').addEventListener('click', loadQRHistory);
+                
+                // Event listeners for QR history buttons (event delegation)
+                document.getElementById('qr-history').addEventListener('click', function(e) {
+                    if (e.target.classList.contains('view-qr-stats-btn')) {
+                        const qrCode = e.target.dataset.shortCode;
+                        viewQRStats(qrCode);
+                    }
+                });
             });
 
             function updateQRPreview() {
@@ -3019,9 +3033,16 @@ app.get('/play/:slug', async (c) => {
             }
         }
         
-        // Initialize
-        console.log('🎮 Game Engine initialized for:', campaignData.name);
-        console.log('🏆 Available prizes:', prizes.length);
+        // Initialize and setup event listeners
+        document.addEventListener('DOMContentLoaded', function() {
+            // Event listeners for game buttons
+            document.getElementById('playBtn').addEventListener('click', startGame);
+            document.getElementById('newGameBtn').addEventListener('click', newGame);
+            
+            console.log('🎮 Game Engine initialized for:', campaignData.name);
+            console.log('🏆 Available prizes:', prizes.length);
+            console.log('🎯 Event listeners attached to game buttons');
+        });
     </script>
 </body>
 </html>

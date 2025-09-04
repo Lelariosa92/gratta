@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test QR Generation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="/static/qrcode-real.js"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-md mx-auto bg-white rounded-lg shadow p-6">
+        <h2 class="text-xl font-bold mb-4">🧪 Test Generazione QR</h2>
+        
+        <div class="mb-4">
+            <label class="block mb-2">URL per QR Code:</label>
+            <input id="url-input" type="text" 
+                   value="https://3000-ibkn3dwny88xeybvzzppx-6532622b.e2b.dev/play/promo-pizza-settembre-1" 
+                   class="w-full p-2 border rounded">
+        </div>
+        
+        <button id="generate-btn" class="w-full bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 mb-4">
+            🎯 Genera QR Code
+        </button>
+        
+        <div id="qr-container" class="text-center mb-4">
+            <canvas id="qr-canvas"></canvas>
+        </div>
+        
+        <div id="status" class="text-sm text-gray-600 p-3 bg-gray-50 rounded"></div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('generate-btn').addEventListener('click', testQRGeneration);
+        });
+
+        async function testQRGeneration() {
+            console.log('🎯 Testing QR generation...');
+            
+            const url = document.getElementById('url-input').value;
+            const canvas = document.getElementById('qr-canvas');
+            const status = document.getElementById('status');
+            
+            status.innerHTML = '⏳ Generando QR code...';
+            
+            try {
+                // Check if QRCode library is available
+                if (typeof QRCode === 'undefined') {
+                    throw new Error('QRCode library not loaded');
+                }
+                
+                console.log('📚 QRCode library available');
+                console.log('🔗 Generating QR for URL:', url);
+                
+                await QRCode.toCanvas(canvas, url, {
+                    width: 300,
+                    margin: 2,
+                    color: {
+                        dark: '#000000',
+                        light: '#FFFFFF'
+                    }
+                }, function(error) {
+                    if (error) {
+                        console.error('❌ QR generation error:', error);
+                        status.innerHTML = '❌ Errore: ' + error.message;
+                    } else {
+                        console.log('✅ QR generated successfully');
+                        status.innerHTML = '✅ QR Code generato con successo!<br><strong>URL:</strong> ' + url;
+                    }
+                });
+                
+            } catch (error) {
+                console.error('❌ Exception in QR generation:', error);
+                status.innerHTML = '❌ Errore: ' + error.message;
+            }
+        }
+    </script>
+</body>
+</html>
