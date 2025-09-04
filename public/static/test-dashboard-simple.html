@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Dashboard Semplificato</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 p-8">
+    <div class="max-w-md mx-auto bg-white rounded-lg shadow p-6">
+        <h2 class="text-xl font-bold mb-4">🧪 Test Dashboard Semplificato</h2>
+        
+        <button id="test-modal-btn" class="w-full bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 mb-4">
+            🎯 Apri Modal Test
+        </button>
+        
+        <button id="test-api-btn" class="w-full bg-green-500 text-white py-2 px-4 rounded hover:bg-green-600 mb-4">
+            🔗 Test API Creazione
+        </button>
+        
+        <div id="log" class="text-sm bg-gray-50 p-3 rounded min-h-32"></div>
+    </div>
+
+    <!-- Modal Test -->
+    <div id="testModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 z-50">
+        <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+            <h3 class="text-lg font-bold mb-4">Modal Test</h3>
+            
+            <form id="testForm">
+                <div class="mb-4">
+                    <label>Nome Campagna:</label>
+                    <input type="text" id="testName" class="w-full p-2 border rounded" placeholder="Nome campagna test">
+                </div>
+                <div class="mb-4">
+                    <label>Descrizione:</label>
+                    <textarea id="testDesc" class="w-full p-2 border rounded" rows="3" placeholder="Descrizione test"></textarea>
+                </div>
+                <div class="flex space-x-2">
+                    <button type="submit" class="flex-1 bg-blue-600 text-white py-2 px-4 rounded">Crea</button>
+                    <button type="button" id="close-test" class="flex-1 bg-gray-500 text-white py-2 px-4 rounded">Chiudi</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function log(message) {
+            const logEl = document.getElementById('log');
+            logEl.innerHTML += new Date().toLocaleTimeString() + ': ' + message + '<br>';
+            logEl.scrollTop = logEl.scrollHeight;
+            console.log(message);
+        }
+
+        log('🟢 Script started');
+
+        document.addEventListener('DOMContentLoaded', function() {
+            log('🟢 DOMContentLoaded fired');
+
+            try {
+                // Test Modal Button
+                const modalBtn = document.getElementById('test-modal-btn');
+                if (modalBtn) {
+                    log('🟢 Modal button found');
+                    modalBtn.addEventListener('click', function() {
+                        log('🟢 Modal button clicked');
+                        document.getElementById('testModal').classList.remove('hidden');
+                        log('🟢 Modal opened');
+                    });
+                } else {
+                    log('🔴 Modal button NOT found');
+                }
+
+                // Test API Button
+                const apiBtn = document.getElementById('test-api-btn');
+                if (apiBtn) {
+                    log('🟢 API button found');
+                    apiBtn.addEventListener('click', async function() {
+                        log('🟢 API button clicked');
+                        try {
+                            const response = await fetch('/api/campaigns', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    name: 'Test Simple Dashboard',
+                                    description: 'Test da pagina semplificata'
+                                })
+                            });
+                            
+                            log('🟢 API called, status: ' + response.status);
+                            
+                            const data = await response.json();
+                            if (data.success) {
+                                log('🟢 ✅ SUCCESS: ' + JSON.stringify(data.campaign));
+                            } else {
+                                log('🔴 ❌ FAILED: ' + JSON.stringify(data));
+                            }
+                        } catch (error) {
+                            log('🔴 ❌ ERROR: ' + error.message);
+                        }
+                    });
+                } else {
+                    log('🔴 API button NOT found');
+                }
+
+                // Close Modal Button
+                const closeBtn = document.getElementById('close-test');
+                if (closeBtn) {
+                    closeBtn.addEventListener('click', function() {
+                        document.getElementById('testModal').classList.add('hidden');
+                        log('🟢 Modal closed');
+                    });
+                }
+
+                // Form Submit
+                const form = document.getElementById('testForm');
+                if (form) {
+                    form.addEventListener('submit', async function(e) {
+                        e.preventDefault();
+                        log('🟢 Form submitted');
+                        
+                        const name = document.getElementById('testName').value;
+                        const desc = document.getElementById('testDesc').value;
+                        
+                        if (!name) {
+                            log('🔴 Name required');
+                            return;
+                        }
+                        
+                        try {
+                            const response = await fetch('/api/campaigns', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    name: name,
+                                    description: desc
+                                })
+                            });
+                            
+                            const data = await response.json();
+                            if (data.success) {
+                                log('🟢 ✅ FORM SUCCESS: Campagna "' + data.campaign.name + '" creata!');
+                                document.getElementById('testModal').classList.add('hidden');
+                                form.reset();
+                            } else {
+                                log('🔴 ❌ FORM FAILED: ' + JSON.stringify(data));
+                            }
+                        } catch (error) {
+                            log('🔴 ❌ FORM ERROR: ' + error.message);
+                        }
+                    });
+                }
+
+                log('🟢 All event listeners attached');
+                
+            } catch (error) {
+                log('🔴 ❌ CRITICAL ERROR: ' + error.message);
+            }
+        });
+
+        log('🟢 Script end reached');
+    </script>
+</body>
+</html>

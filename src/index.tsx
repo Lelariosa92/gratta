@@ -2631,60 +2631,115 @@ app.get('/dashboard', async (c) => {
                 }
             }
             
-            // Event listeners per pulsanti dashboard
-            const createCampaignBtns = document.querySelectorAll('#create-campaign-btn, #create-campaign-quick-btn, .create-campaign-btn, [data-action="Nuova Campagna"]');
-            const createFirstCampaignBtn = document.getElementById('create-first-campaign-btn');
-            const closeModalBtn = document.getElementById('close-modal-btn');
-            const cancelModalBtn = document.getElementById('cancel-modal-btn');
+            // Event listeners per pulsanti dashboard (con logging debug)
+            console.log('🔧 Inizializzazione event listeners dashboard...');
             
-            // Event listeners per aprire modal
-            createCampaignBtns.forEach(btn => {
-                if (btn) btn.addEventListener('click', openCreateCampaignModal);
-            });
-            if (createFirstCampaignBtn) createFirstCampaignBtn.addEventListener('click', openCreateCampaignModal);
-            
-            // Event listeners per chiudere modal
-            if (closeModalBtn) closeModalBtn.addEventListener('click', closeCreateCampaignModal);
-            if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeCreateCampaignModal);
-            
-            // Event listeners per navigation (section switching)
-            const sectionLinks = document.querySelectorAll('.section-link');
-            sectionLinks.forEach(link => {
-                link.addEventListener('click', function(e) {
-                    e.preventDefault();
-                    const section = this.dataset.section;
-                    showSection(section);
-                });
-            });
-            
-            // Event listeners per view all buttons
-            const viewAllBtns = document.querySelectorAll('.view-all-btn');
-            viewAllBtns.forEach(btn => {
-                btn.addEventListener('click', function() {
-                    const section = this.dataset.section;
-                    showSection(section);
-                });
-            });
-            
-            // Event listeners per quick actions
-            const quickActionBtns = document.querySelectorAll('.quick-action-btn');
-            quickActionBtns.forEach(btn => {
-                btn.addEventListener('click', function() {
-                    const action = this.dataset.action;
-                    if (action === 'Nuova Campagna') {
-                        openCreateCampaignModal();
-                    } else {
-                        showAlert(action);
+            try {
+                const createCampaignBtns = document.querySelectorAll('#create-campaign-btn, #create-campaign-quick-btn, .create-campaign-btn, [data-action="Nuova Campagna"]');
+                const createFirstCampaignBtn = document.getElementById('create-first-campaign-btn');
+                const closeModalBtn = document.getElementById('close-modal-btn');
+                const cancelModalBtn = document.getElementById('cancel-modal-btn');
+                
+                console.log('🔧 Found', createCampaignBtns.length, 'create campaign buttons');
+                
+                // Event listeners per aprire modal
+                createCampaignBtns.forEach((btn, index) => {
+                    if (btn) {
+                        btn.addEventListener('click', function() {
+                            console.log('🎯 Create campaign button', index, 'clicked');
+                            openCreateCampaignModal();
+                        });
+                        console.log('🔧 Button', index, 'listener attached');
                     }
                 });
-            });
+                
+                if (createFirstCampaignBtn) {
+                    createFirstCampaignBtn.addEventListener('click', function() {
+                        console.log('🎯 Create first campaign button clicked');
+                        openCreateCampaignModal();
+                    });
+                    console.log('🔧 First campaign button listener attached');
+                }
             
-            // Event listeners per other buttons
-            const notificationsBtn = document.getElementById('notifications-btn');
-            const logoutBtn = document.getElementById('logout-btn');
-            
-            if (notificationsBtn) notificationsBtn.addEventListener('click', toggleNotifications);
-            if (logoutBtn) logoutBtn.addEventListener('click', logout);
+                // Event listeners per chiudere modal
+                if (closeModalBtn) {
+                    closeModalBtn.addEventListener('click', function() {
+                        console.log('🎯 Close modal button clicked');
+                        closeCreateCampaignModal();
+                    });
+                    console.log('🔧 Close modal listener attached');
+                }
+                if (cancelModalBtn) {
+                    cancelModalBtn.addEventListener('click', function() {
+                        console.log('🎯 Cancel modal button clicked');
+                        closeCreateCampaignModal();
+                    });
+                    console.log('🔧 Cancel modal listener attached');
+                }
+                
+                // Event listeners per navigation (section switching)
+                const sectionLinks = document.querySelectorAll('.section-link');
+                console.log('🔧 Found', sectionLinks.length, 'section links');
+                sectionLinks.forEach((link, index) => {
+                    link.addEventListener('click', function(e) {
+                        e.preventDefault();
+                        const section = this.dataset.section;
+                        console.log('🎯 Section link', index, 'clicked:', section);
+                        showSection(section);
+                    });
+                });
+                
+                // Event listeners per view all buttons  
+                const viewAllBtns = document.querySelectorAll('.view-all-btn');
+                console.log('🔧 Found', viewAllBtns.length, 'view all buttons');
+                viewAllBtns.forEach((btn, index) => {
+                    btn.addEventListener('click', function() {
+                        const section = this.dataset.section;
+                        console.log('🎯 View all button', index, 'clicked:', section);
+                        showSection(section);
+                    });
+                });
+                
+                // Event listeners per quick actions
+                const quickActionBtns = document.querySelectorAll('.quick-action-btn');
+                console.log('🔧 Found', quickActionBtns.length, 'quick action buttons');
+                quickActionBtns.forEach((btn, index) => {
+                    btn.addEventListener('click', function() {
+                        const action = this.dataset.action;
+                        console.log('🎯 Quick action button', index, 'clicked:', action);
+                        if (action === 'Nuova Campagna') {
+                            openCreateCampaignModal();
+                        } else {
+                            showAlert(action);
+                        }
+                    });
+                });
+                
+                // Event listeners per other buttons
+                const notificationsBtn = document.getElementById('notifications-btn');
+                const logoutBtn = document.getElementById('logout-btn');
+                
+                if (notificationsBtn) {
+                    notificationsBtn.addEventListener('click', function() {
+                        console.log('🎯 Notifications button clicked');
+                        toggleNotifications();
+                    });
+                    console.log('🔧 Notifications listener attached');
+                }
+                if (logoutBtn) {
+                    logoutBtn.addEventListener('click', function() {
+                        console.log('🎯 Logout button clicked');
+                        logout();
+                    });
+                    console.log('🔧 Logout listener attached');
+                }
+                
+                console.log('✅ Tutti gli event listeners configurati con successo!');
+                
+            } catch (error) {
+                console.error('❌ ERRORE negli event listeners:', error);
+                console.log('❌ Stack trace:', error.stack);
+            }
             
             // Inizializza dashboard
             loadUserData();
