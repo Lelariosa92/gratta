@@ -2404,8 +2404,22 @@ app.get('/dashboard', async (c) => {
                     if (response.ok) {
                         showNotification('✅ Campagna creata con successo!', 'success');
                         closeCreateCampaignModal();
-                        if (currentSection === 'campaigns') {
-                            loadCampaigns();
+                        
+                        // Aggiorna sempre le campagne indipendentemente dalla sezione corrente
+                        loadCampaigns();
+                        
+                        // Aggiorna anche le statistiche overview
+                        if (typeof refreshStats === 'function') {
+                            refreshStats();
+                        }
+                        
+                        // Se non siamo nella sezione campagne, offri di andarci
+                        if (currentSection !== 'campaigns') {
+                            setTimeout(() => {
+                                if (confirm('✨ Campagna creata con successo!\n\nVuoi andare alla sezione Campagne per vederla?')) {
+                                    showSection('campaigns');
+                                }
+                            }, 1000);
                         }
                     } else {
                         showNotification('❌ Errore nella creazione della campagna', 'error');
