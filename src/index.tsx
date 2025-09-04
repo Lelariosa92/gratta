@@ -1993,7 +1993,7 @@ app.get('/dashboard', async (c) => {
                                     <i class="fas fa-arrow-right text-gray-400"></i>
                                 </button>
                                 
-                                <button id="create-campaign-btn" class="w-full flex items-center justify-between p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
+                                <button id="create-campaign-quick-btn" class="w-full flex items-center justify-between p-4 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors">
                                     <div class="flex items-center">
                                         <i class="fas fa-plus text-blue-600 text-xl mr-3"></i>
                                         <div class="text-left">
@@ -2330,12 +2330,57 @@ app.get('/dashboard', async (c) => {
 
             // Campaign Modal functions
             function openCreateCampaignModal() {
+                console.log('🎯 Apertura modal creazione campagna');
                 document.getElementById('createCampaignModal').classList.remove('hidden');
             }
 
             function closeCreateCampaignModal() {
+                console.log('✖️ Chiusura modal creazione campagna');
                 document.getElementById('createCampaignModal').classList.add('hidden');
                 document.getElementById('createCampaignForm').reset();
+            }
+            
+            // Dashboard navigation functions
+            function showSection(sectionName) {
+                console.log('📍 Switching to section:', sectionName);
+                
+                // Hide all sections
+                const sections = ['overview', 'campaigns', 'qr-codes', 'analytics'];
+                sections.forEach(section => {
+                    const element = document.getElementById(section + '-section');
+                    if (element) {
+                        element.style.display = section === sectionName ? 'block' : 'none';
+                    }
+                });
+                
+                // Update navigation highlighting
+                const navLinks = document.querySelectorAll('.nav-link');
+                navLinks.forEach(link => {
+                    if (link.dataset.section === sectionName) {
+                        link.className = 'nav-link text-blue-600 border-b-2 border-blue-600 px-3 py-2 text-sm font-medium';
+                    } else {
+                        link.className = 'nav-link text-gray-500 hover:text-gray-700 px-3 py-2 text-sm font-medium';
+                    }
+                });
+            }
+            
+            function showAlert(message) {
+                console.log('💬 Alert:', message);
+                alert('Funzionalità "' + message + '" in sviluppo!');
+            }
+            
+            function toggleNotifications() {
+                console.log('🔔 Toggle notifications');
+                showAlert('Sistema Notifiche');
+            }
+            
+            function logout() {
+                console.log('🚪 Logout utente');
+                if (confirm('Sei sicuro di voler uscire?')) {
+                    localStorage.removeItem('user_data');
+                    localStorage.removeItem('auth_token');
+                    window.location.href = '/';
+                }
             }
 
             // Handle campaign creation
@@ -2572,13 +2617,68 @@ app.get('/dashboard', async (c) => {
                 }
             }
             
+            // Event listeners per pulsanti dashboard
+            const createCampaignBtns = document.querySelectorAll('#create-campaign-btn, #create-campaign-quick-btn, .create-campaign-btn, [data-action="Nuova Campagna"]');
+            const createFirstCampaignBtn = document.getElementById('create-first-campaign-btn');
+            const closeModalBtn = document.getElementById('close-modal-btn');
+            const cancelModalBtn = document.getElementById('cancel-modal-btn');
+            
+            // Event listeners per aprire modal
+            createCampaignBtns.forEach(btn => {
+                if (btn) btn.addEventListener('click', openCreateCampaignModal);
+            });
+            if (createFirstCampaignBtn) createFirstCampaignBtn.addEventListener('click', openCreateCampaignModal);
+            
+            // Event listeners per chiudere modal
+            if (closeModalBtn) closeModalBtn.addEventListener('click', closeCreateCampaignModal);
+            if (cancelModalBtn) cancelModalBtn.addEventListener('click', closeCreateCampaignModal);
+            
+            // Event listeners per navigation (section switching)
+            const sectionLinks = document.querySelectorAll('.section-link');
+            sectionLinks.forEach(link => {
+                link.addEventListener('click', function(e) {
+                    e.preventDefault();
+                    const section = this.dataset.section;
+                    showSection(section);
+                });
+            });
+            
+            // Event listeners per view all buttons
+            const viewAllBtns = document.querySelectorAll('.view-all-btn');
+            viewAllBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const section = this.dataset.section;
+                    showSection(section);
+                });
+            });
+            
+            // Event listeners per quick actions
+            const quickActionBtns = document.querySelectorAll('.quick-action-btn');
+            quickActionBtns.forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const action = this.dataset.action;
+                    if (action === 'Nuova Campagna') {
+                        openCreateCampaignModal();
+                    } else {
+                        showAlert(action);
+                    }
+                });
+            });
+            
+            // Event listeners per other buttons
+            const notificationsBtn = document.getElementById('notifications-btn');
+            const logoutBtn = document.getElementById('logout-btn');
+            
+            if (notificationsBtn) notificationsBtn.addEventListener('click', toggleNotifications);
+            if (logoutBtn) logoutBtn.addEventListener('click', logout);
+            
             // Inizializza dashboard
             loadUserData();
             
             console.log('✅ Dashboard dinamica caricata');
-            console.log('✅ NESSUN REFRESH AUTOMATICO');
-            console.log('✅ Tutti i pulsanti sono cliccabili');
-            console.log('🎉 PROBLEMA RISOLTO!');
+            console.log('✅ Event listeners collegati a tutti i pulsanti');
+            console.log('✅ Modal create campaign funzionante');
+            console.log('🎉 CREAZIONE CAMPAGNE ABILITATA!');
         </script>
     </body>
     </html>
