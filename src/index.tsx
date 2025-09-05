@@ -3869,6 +3869,93 @@ app.get('/dashboard', async (c) => {
                 </div>
             </div>
 
+            <!-- Vouchers Section -->
+            <div id="section-vouchers" class="dashboard-section hidden">
+                <div class="bg-white rounded-xl shadow-sm border">
+                    <div class="p-6 border-b border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xl font-semibold text-gray-900">
+                                <i class="fas fa-ticket-alt mr-2 text-green-600"></i>Gestione Voucher
+                            </h2>
+                            <div class="flex items-center space-x-3">
+                                <button id="refresh-vouchers-btn" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors">
+                                    <i class="fas fa-sync mr-2"></i>Aggiorna
+                                </button>
+                                <button id="open-verify-voucher-modal-btn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                    <i class="fas fa-search mr-2"></i>Verifica Voucher
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Voucher Statistics -->
+                    <div class="p-6 border-b border-gray-200 bg-gray-50">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div class="bg-white rounded-lg shadow-sm p-4">
+                                <div class="flex items-center">
+                                    <div class="p-2 bg-blue-100 rounded-lg">
+                                        <i class="fas fa-ticket-alt text-blue-600"></i>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Totale Voucher</p>
+                                        <p id="vouchers-total" class="text-2xl font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white rounded-lg shadow-sm p-4">
+                                <div class="flex items-center">
+                                    <div class="p-2 bg-green-100 rounded-lg">
+                                        <i class="fas fa-check-circle text-green-600"></i>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Attivi</p>
+                                        <p id="vouchers-active" class="text-2xl font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white rounded-lg shadow-sm p-4">
+                                <div class="flex items-center">
+                                    <div class="p-2 bg-purple-100 rounded-lg">
+                                        <i class="fas fa-trophy text-purple-600"></i>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Utilizzati</p>
+                                        <p id="vouchers-redeemed" class="text-2xl font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white rounded-lg shadow-sm p-4">
+                                <div class="flex items-center">
+                                    <div class="p-2 bg-orange-100 rounded-lg">
+                                        <i class="fas fa-download text-orange-600"></i>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Download</p>
+                                        <p id="vouchers-downloads" class="text-2xl font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Vouchers List -->
+                    <div id="vouchers-content" class="p-6">
+                        <div id="vouchers-list" class="space-y-4">
+                            <!-- Vouchers will be loaded here -->
+                        </div>
+                        
+                        <!-- Loading State -->
+                        <div id="vouchers-loading" class="text-center py-12 hidden">
+                            <i class="fas fa-spinner fa-spin text-2xl text-gray-400 mb-4"></i>
+                            <p class="text-gray-500">Caricamento voucher...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Analytics Section -->
             <div id="section-analytics" class="dashboard-section hidden">
                 <div class="bg-white rounded-xl shadow-sm border">
@@ -3887,6 +3974,42 @@ app.get('/dashboard', async (c) => {
                 </div>
             </div>
         </main>
+
+        <!-- Verify Voucher Modal -->
+        <div id="verifyVoucherModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+            <div class="relative top-20 mx-auto p-5 border w-96 shadow-lg rounded-md bg-white">
+                <div class="mt-3">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-medium text-gray-900">
+                            <i class="fas fa-search mr-2 text-green-600"></i>Verifica Voucher
+                        </h3>
+                        <button id="close-verify-modal-btn" class="text-gray-400 hover:text-gray-600">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    
+                    <div class="mb-4">
+                        <label for="verify-voucher-code" class="block text-sm font-medium text-gray-700 mb-2">
+                            Codice Voucher
+                        </label>
+                        <input type="text" 
+                               id="verify-voucher-code" 
+                               placeholder="Inserisci il codice del voucher" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-green-500">
+                    </div>
+                    
+                    <div class="flex items-center justify-between mb-4">
+                        <button id="verify-voucher-btn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-md text-sm font-medium transition-colors">
+                            <i class="fas fa-check mr-2"></i>Verifica
+                        </button>
+                    </div>
+                    
+                    <div id="verification-result" class="mt-4">
+                        <!-- Verification results will appear here -->
+                    </div>
+                </div>
+            </div>
+        </div>
 
         <!-- Create Campaign Modal -->
         <div id="createCampaignModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
@@ -4327,7 +4450,7 @@ app.get('/dashboard', async (c) => {
                         // Se non siamo nella sezione campagne, offri di andarci
                         if (currentSection !== 'campaigns') {
                             setTimeout(() => {
-                                if (confirm('✨ Campagna creata con successo!\n\nVuoi andare alla sezione Campagne per vederla?')) {
+                                if (confirm('✨ Campagna creata con successo!\\n\\nVuoi andare alla sezione Campagne per vederla?')) {
                                     showSection('campaigns');
                                 }
                             }, 1000);
@@ -4571,40 +4694,38 @@ app.get('/dashboard', async (c) => {
                     const campaignName = campaign.campaign_name || campaign.name || 'Campagna senza nome';
                     const campaignDescription = campaign.campaign_description || campaign.description || 'Nessuna descrizione';
                     
-                    return \`
-                        <div class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
-                            <div class="flex items-center justify-between">
-                                <div class="flex-1">
-                                    <h3 class="font-semibold text-lg text-gray-900">\${campaignName}</h3>
-                                    <p class="text-gray-600 text-sm mt-1">\${campaignDescription}</p>
-                                    <div class="flex items-center mt-2 space-x-4">
-                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-\${statusColor}-100 text-\${statusColor}-800">
-                                            \${statusText}
-                                        </span>
-                                        <span class="text-gray-500 text-sm">
-                                            <i class="fas fa-calendar mr-1"></i>
-                                            \${startDate} - \${endDate}
-                                        </span>
-                                        <span class="text-gray-500 text-sm">
-                                            <i class="fas fa-hashtag mr-1"></i>
-                                            ID: \${campaign.id}
-                                        </span>
-                                    </div>
-                                </div>
-                                <div class="flex items-center space-x-2 ml-4">
-                                    <button onclick="viewCampaign(\${campaign.id})" class="text-blue-600 hover:text-blue-900 px-3 py-1 text-sm border border-blue-200 rounded hover:bg-blue-50 transition-colors">
-                                        <i class="fas fa-eye mr-1"></i>Visualizza
-                                    </button>
-                                    <button onclick="generateQRForCampaign(\${campaign.id})" class="text-green-600 hover:text-green-900 px-3 py-1 text-sm border border-green-200 rounded hover:bg-green-50 transition-colors">
-                                        <i class="fas fa-qrcode mr-1"></i>QR Code
-                                    </button>
-                                    <button onclick="editCampaign(\${campaign.id})" class="text-orange-600 hover:text-orange-900 px-3 py-1 text-sm border border-orange-200 rounded hover:bg-orange-50 transition-colors">
-                                        <i class="fas fa-edit mr-1"></i>Modifica
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    \`;
+                    return '<div class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">' +
+                        '<div class="flex items-center justify-between">' +
+                        '<div class="flex-1">' +
+                        '<h3 class="font-semibold text-lg text-gray-900">' + campaignName + '</h3>' +
+                        '<p class="text-gray-600 text-sm mt-1">' + campaignDescription + '</p>' +
+                        '<div class="flex items-center mt-2 space-x-4">' +
+                        '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-' + statusColor + '-100 text-' + statusColor + '-800">' +
+                        statusText +
+                        '</span>' +
+                        '<span class="text-gray-500 text-sm">' +
+                        '<i class="fas fa-calendar mr-1"></i>' +
+                        startDate + ' - ' + endDate +
+                        '</span>' +
+                        '<span class="text-gray-500 text-sm">' +
+                        '<i class="fas fa-hashtag mr-1"></i>' +
+                        'ID: ' + campaign.id +
+                        '</span>' +
+                        '</div>' +
+                        '</div>' +
+                        '<div class="flex items-center space-x-2 ml-4">' +
+                        '<button data-action="view" data-campaign-id="' + campaign.id + '" class="text-blue-600 hover:text-blue-900 px-3 py-1 text-sm border border-blue-200 rounded hover:bg-blue-50 transition-colors campaign-action-btn">' +
+                        '<i class="fas fa-eye mr-1"></i>Visualizza' +
+                        '</button>' +
+                        '<button data-action="qr" data-campaign-id="' + campaign.id + '" class="text-green-600 hover:text-green-900 px-3 py-1 text-sm border border-green-200 rounded hover:bg-green-50 transition-colors campaign-action-btn">' +
+                        '<i class="fas fa-qrcode mr-1"></i>QR Code' +
+                        '</button>' +
+                        '<button data-action="edit" data-campaign-id="' + campaign.id + '" class="text-orange-600 hover:text-orange-900 px-3 py-1 text-sm border border-orange-200 rounded hover:bg-blue-50 transition-colors campaign-action-btn">' +
+                        '<i class="fas fa-edit mr-1"></i>Modifica' +
+                        '</button>' +
+                        '</div>' +
+                        '</div>' +
+                        '</div>';
                 }).join('');
                 
                 campaignsContainer.innerHTML = campaignsHTML;
@@ -5484,10 +5605,10 @@ app.get('/dashboard', async (c) => {
                         (voucher.player_name ? '<p class="text-xs text-gray-500">Giocatore: ' + voucher.player_name + ' (' + (voucher.player_email || 'N/A') + ')</p>' : '') +
                         '</div>' +
                         '<div class="flex items-center space-x-2 ml-4">' +
-                        '<button onclick="downloadVoucher(\'' + voucher.voucher_code + '\')" class="text-blue-600 hover:text-blue-900 px-3 py-1 text-sm border border-blue-200 rounded hover:bg-blue-50 transition-colors">' +
+                        '<button data-action="download" data-voucher-code="' + voucher.voucher_code + '" class="text-blue-600 hover:text-blue-900 px-3 py-1 text-sm border border-blue-200 rounded hover:bg-blue-50 transition-colors voucher-action-btn">' +
                         '<i class="fas fa-download mr-1"></i>Download' +
                         '</button>' +
-                        '<button onclick="verifyVoucher(\'' + voucher.voucher_code + '\')" class="text-green-600 hover:text-green-900 px-3 py-1 text-sm border border-green-200 rounded hover:bg-green-50 transition-colors">' +
+                        '<button data-action="verify" data-voucher-code="' + voucher.voucher_code + '" class="text-green-600 hover:text-green-900 px-3 py-1 text-sm border border-green-200 rounded hover:bg-green-50 transition-colors voucher-action-btn">' +
                         '<i class="fas fa-check mr-1"></i>Verifica' +
                         '</button>' +
                         '</div>' +
@@ -5586,7 +5707,7 @@ app.get('/dashboard', async (c) => {
                             '<strong>Scadenza:</strong> ' + expiryDate + '<br>' +
                             '<strong>Stato:</strong> ' + voucher.status +
                             '</p>' +
-                            (voucher.status === 'active' ? '<button onclick="redeemVoucher(\'' + voucher.voucher_code + '\')" class="mt-2 bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm">' +
+                            (voucher.status === 'active' ? '<button data-action="redeem" data-voucher-code="' + voucher.voucher_code + '" class="mt-2 bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm redeem-voucher-btn">' +
                             '<i class="fas fa-check mr-1"></i>Utilizza Voucher</button>' : '') +
                             '</div>' +
                             '</div>' +
@@ -5685,6 +5806,59 @@ app.get('/dashboard', async (c) => {
                 }
                 
                 console.log('🔧 Vouchers management listeners attached');
+
+                // Event listeners per pulsanti voucher dinamici
+                document.addEventListener('click', function(e) {
+                    if (e.target.classList.contains('voucher-action-btn') || e.target.parentNode.classList.contains('voucher-action-btn')) {
+                        const btn = e.target.classList.contains('voucher-action-btn') ? e.target : e.target.parentNode;
+                        const action = btn.dataset.action;
+                        const voucherCode = btn.dataset.voucherCode;
+                        
+                        if (action === 'download') {
+                            window.downloadVoucher(voucherCode);
+                        } else if (action === 'verify') {
+                            window.verifyVoucher(voucherCode);
+                        }
+                    }
+                    
+                    // Handle redeem voucher buttons
+                    if (e.target.classList.contains('redeem-voucher-btn') || e.target.parentNode.classList.contains('redeem-voucher-btn')) {
+                        const btn = e.target.classList.contains('redeem-voucher-btn') ? e.target : e.target.parentNode;
+                        const voucherCode = btn.dataset.voucherCode;
+                        if (voucherCode) {
+                            window.redeemVoucher(voucherCode);
+                        }
+                    }
+                    }
+                });
+
+                // Event listeners per pulsanti campagne dinamici
+                document.addEventListener('click', function(e) {
+                    if (e.target.classList.contains('campaign-action-btn') || e.target.parentNode.classList.contains('campaign-action-btn')) {
+                        const btn = e.target.classList.contains('campaign-action-btn') ? e.target : e.target.parentNode;
+                        const action = btn.dataset.action;
+                        const campaignId = btn.dataset.campaignId;
+                        
+                        if (action === 'view') {
+                            window.viewCampaign(campaignId);
+                        } else if (action === 'qr') {
+                            window.generateQRForCampaign(campaignId);
+                        } else if (action === 'edit') {
+                            window.editCampaign(campaignId);
+                        }
+                    }
+                });
+
+                // Event listener per aprire modal verifica voucher
+                const openVerifyModalBtn = document.getElementById('open-verify-voucher-modal-btn');
+                if (openVerifyModalBtn) {
+                    openVerifyModalBtn.addEventListener('click', function() {
+                        document.getElementById('verifyVoucherModal').classList.remove('hidden');
+                    });
+                    console.log('🔧 Open verify modal listener attached');
+                }
+
+                console.log('🔧 Dynamic buttons listeners attached');
 
                 // Event listeners per other buttons
                 const notificationsBtn = document.getElementById('notifications-btn');
