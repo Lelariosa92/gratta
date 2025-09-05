@@ -3869,93 +3869,6 @@ app.get('/dashboard', async (c) => {
                 </div>
             </div>
 
-            <!-- Vouchers Section -->
-            <div id="section-vouchers" class="dashboard-section hidden">
-                <div class="bg-white rounded-xl shadow-sm border">
-                    <div class="p-6 border-b border-gray-200">
-                        <div class="flex items-center justify-between">
-                            <h2 class="text-xl font-semibold text-gray-900">
-                                <i class="fas fa-ticket-alt mr-2 text-green-600"></i>Gestione Voucher
-                            </h2>
-                            <div class="flex items-center space-x-3">
-                                <button id="refresh-vouchers-btn" class="bg-gray-100 hover:bg-gray-200 text-gray-700 px-3 py-2 rounded-lg text-sm font-medium transition-colors">
-                                    <i class="fas fa-sync mr-2"></i>Aggiorna
-                                </button>
-                                <button id="open-verify-voucher-modal-btn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
-                                    <i class="fas fa-search mr-2"></i>Verifica Voucher
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Voucher Statistics -->
-                    <div class="p-6 border-b border-gray-200 bg-gray-50">
-                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
-                            <div class="bg-white rounded-lg shadow-sm p-4">
-                                <div class="flex items-center">
-                                    <div class="p-2 bg-blue-100 rounded-lg">
-                                        <i class="fas fa-ticket-alt text-blue-600"></i>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Totale Voucher</p>
-                                        <p id="vouchers-total" class="text-2xl font-bold text-gray-900">-</p>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="bg-white rounded-lg shadow-sm p-4">
-                                <div class="flex items-center">
-                                    <div class="p-2 bg-green-100 rounded-lg">
-                                        <i class="fas fa-check-circle text-green-600"></i>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Attivi</p>
-                                        <p id="vouchers-active" class="text-2xl font-bold text-gray-900">-</p>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="bg-white rounded-lg shadow-sm p-4">
-                                <div class="flex items-center">
-                                    <div class="p-2 bg-purple-100 rounded-lg">
-                                        <i class="fas fa-trophy text-purple-600"></i>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Utilizzati</p>
-                                        <p id="vouchers-redeemed" class="text-2xl font-bold text-gray-900">-</p>
-                                    </div>
-                                </div>
-                            </div>
-                            
-                            <div class="bg-white rounded-lg shadow-sm p-4">
-                                <div class="flex items-center">
-                                    <div class="p-2 bg-orange-100 rounded-lg">
-                                        <i class="fas fa-download text-orange-600"></i>
-                                    </div>
-                                    <div class="ml-4">
-                                        <p class="text-sm font-medium text-gray-600">Download</p>
-                                        <p id="vouchers-downloads" class="text-2xl font-bold text-gray-900">-</p>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    
-                    <!-- Vouchers List -->
-                    <div id="vouchers-content" class="p-6">
-                        <div id="vouchers-list" class="space-y-4">
-                            <!-- Vouchers will be loaded here -->
-                        </div>
-                        
-                        <!-- Loading State -->
-                        <div id="vouchers-loading" class="text-center py-12 hidden">
-                            <i class="fas fa-spinner fa-spin text-2xl text-gray-400 mb-4"></i>
-                            <p class="text-gray-500">Caricamento voucher...</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
             <!-- Analytics Section -->
             <div id="section-analytics" class="dashboard-section hidden">
                 <div class="bg-white rounded-xl shadow-sm border">
@@ -5920,60 +5833,75 @@ app.get('/test-voucher-direct', async (c) => {
     <html lang="it">
     <head>
         <meta charset="UTF-8">
-        <title>🎫 Test Diretto Voucher</title>
+        <title>🎫 Test Navigazione Voucher</title>
         <script src="https://cdn.tailwindcss.com"></script>
         <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
     </head>
     <body class="bg-gray-100 p-8">
         <div class="max-w-4xl mx-auto bg-white rounded-lg shadow p-6">
-            <h1 class="text-2xl font-bold mb-6">🎫 Test Diretto Dashboard Voucher</h1>
+            <h1 class="text-2xl font-bold mb-6">🎫 Test Navigazione Voucher</h1>
             
             <div class="space-y-4">
                 <div class="bg-blue-50 p-4 rounded">
-                    <h2 class="font-bold">✅ Test Funzionalità:</h2>
-                    <ul class="list-disc list-inside mt-2">
-                        <li>Accesso diretto alla dashboard: <a href="/dashboard" class="text-blue-600">Dashboard</a></li>
-                        <li>Login con: mario@pizzeria.com / demo123</li>
-                        <li>Click su "Voucher" nel menu laterale</li>
-                    </ul>
-                </div>
-                
-                <div class="bg-green-50 p-4 rounded">
-                    <h2 class="font-bold">🎯 Cosa Dovrebbe Succedere:</h2>
-                    <ul class="list-disc list-inside mt-2">
-                        <li>Menu "Voucher" dovrebbe aprire sezione voucher</li>
-                        <li>Statistiche voucher (4 card KPI)</li>
-                        <li>Lista voucher con pulsanti Download/Verifica</li>
-                        <li>Modal verifica voucher funzionante</li>
-                    </ul>
+                    <h2 class="font-bold">🚀 Test Diretto Navigazione:</h2>
+                    <div class="mt-4 space-x-4">
+                        <button onclick="testNavigation()" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded">
+                            Test Navigazione Dashboard
+                        </button>
+                        <a href="/dashboard" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded inline-block">
+                            Apri Dashboard Normale
+                        </a>
+                    </div>
                 </div>
                 
                 <div class="bg-yellow-50 p-4 rounded">
-                    <h2 class="font-bold">🧪 Codici Test:</h2>
-                    <ul class="list-disc list-inside mt-2">
-                        <li><code>DEMO-001234</code> (attivo)</li>
-                        <li><code>DEMO-005678</code> (utilizzato)</li>
-                        <li><code>DEMO-009876</code> (scaduto)</li>
-                    </ul>
+                    <h2 class="font-bold">📋 Istruzioni:</h2>
+                    <ol class="list-decimal list-inside mt-2">
+                        <li>Clicca "Test Navigazione Dashboard"</li>
+                        <li>Se funziona, vedrai un iframe con la dashboard</li>
+                        <li>Se non funziona, clicca "Apri Dashboard Normale"</li>
+                        <li>Login: mario@pizzeria.com / demo123</li>
+                        <li>Clicca tab "Voucher" nel menu superiore</li>
+                    </ol>
+                </div>
+                
+                <div id="test-result" class="hidden bg-white border rounded p-4">
+                    <iframe id="dashboard-frame" src="" width="100%" height="600" class="border rounded"></iframe>
                 </div>
                 
                 <div class="bg-red-50 p-4 rounded">
-                    <h2 class="font-bold">🔧 Fixes Applicati:</h2>
+                    <h2 class="font-bold">🔧 Ultimo Fix:</h2>
                     <ul class="list-disc list-inside mt-2">
-                        <li>Template literal convertito in concatenazione</li>
-                        <li>window.showSection esposta globalmente</li>
-                        <li>loadVouchers() aggiunto in showSection()</li>
-                        <li>Tutti gli onclick rimossi</li>
+                        <li>Rimossa sezione voucher duplicata</li>
+                        <li>Ora esiste solo UNA sezione voucher</li>
+                        <li>Navigation dovrebbe funzionare</li>
                     </ul>
-                </div>
-                
-                <div class="text-center">
-                    <a href="/dashboard" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-bold">
-                        🚀 VAI ALLA DASHBOARD
-                    </a>
                 </div>
             </div>
         </div>
+        
+        <script>
+        function testNavigation() {
+            const testResult = document.getElementById('test-result');
+            const iframe = document.getElementById('dashboard-frame');
+            
+            testResult.classList.remove('hidden');
+            iframe.src = '/dashboard';
+            
+            iframe.onload = function() {
+                console.log('Dashboard caricata in iframe');
+                setTimeout(() => {
+                    try {
+                        // Prova a navigare alla sezione voucher
+                        iframe.contentWindow.showSection('vouchers');
+                        console.log('Navigazione voucher testata');
+                    } catch (e) {
+                        console.error('Errore navigazione:', e);
+                    }
+                }, 2000);
+            };
+        }
+        </script>
     </body>
     </html>
   `)
