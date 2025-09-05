@@ -4276,7 +4276,7 @@ app.get('/dashboard', async (c) => {
                 });
                 
                 // Highlight active nav
-                const activeLink = document.querySelector(\`[data-section="\${sectionName}"]\`);
+                const activeLink = document.querySelector('[data-section="' + sectionName + '"]');
                 if (activeLink) {
                     activeLink.className = 'nav-link text-blue-600 border-b-2 border-blue-600 px-3 py-2 text-sm font-medium';
                 }
@@ -4286,8 +4286,15 @@ app.get('/dashboard', async (c) => {
                 // Load section-specific data
                 if (sectionName === 'campaigns') {
                     loadCampaigns();
+                } else if (sectionName === 'vouchers') {
+                    loadVouchers();
+                } else if (sectionName === 'players') {
+                    loadPlayers();
                 }
             }
+
+            // Expose showSection globally for navigation
+            window.showSection = showSection;
 
             // Charts initialization
             function initializeCharts() {
@@ -5904,6 +5911,74 @@ app.get('/dashboard', async (c) => {
  * Consumatori finali giocano al gratta e vinci
  */
 // Gioco funzionante semplificato per test voucher system
+/**
+ * GET /test-voucher-direct - Test diretto sezione voucher  
+ */
+app.get('/test-voucher-direct', async (c) => {
+  return c.html(`
+    <!DOCTYPE html>
+    <html lang="it">
+    <head>
+        <meta charset="UTF-8">
+        <title>🎫 Test Diretto Voucher</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+        <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+    </head>
+    <body class="bg-gray-100 p-8">
+        <div class="max-w-4xl mx-auto bg-white rounded-lg shadow p-6">
+            <h1 class="text-2xl font-bold mb-6">🎫 Test Diretto Dashboard Voucher</h1>
+            
+            <div class="space-y-4">
+                <div class="bg-blue-50 p-4 rounded">
+                    <h2 class="font-bold">✅ Test Funzionalità:</h2>
+                    <ul class="list-disc list-inside mt-2">
+                        <li>Accesso diretto alla dashboard: <a href="/dashboard" class="text-blue-600">Dashboard</a></li>
+                        <li>Login con: mario@pizzeria.com / demo123</li>
+                        <li>Click su "Voucher" nel menu laterale</li>
+                    </ul>
+                </div>
+                
+                <div class="bg-green-50 p-4 rounded">
+                    <h2 class="font-bold">🎯 Cosa Dovrebbe Succedere:</h2>
+                    <ul class="list-disc list-inside mt-2">
+                        <li>Menu "Voucher" dovrebbe aprire sezione voucher</li>
+                        <li>Statistiche voucher (4 card KPI)</li>
+                        <li>Lista voucher con pulsanti Download/Verifica</li>
+                        <li>Modal verifica voucher funzionante</li>
+                    </ul>
+                </div>
+                
+                <div class="bg-yellow-50 p-4 rounded">
+                    <h2 class="font-bold">🧪 Codici Test:</h2>
+                    <ul class="list-disc list-inside mt-2">
+                        <li><code>DEMO-001234</code> (attivo)</li>
+                        <li><code>DEMO-005678</code> (utilizzato)</li>
+                        <li><code>DEMO-009876</code> (scaduto)</li>
+                    </ul>
+                </div>
+                
+                <div class="bg-red-50 p-4 rounded">
+                    <h2 class="font-bold">🔧 Fixes Applicati:</h2>
+                    <ul class="list-disc list-inside mt-2">
+                        <li>Template literal convertito in concatenazione</li>
+                        <li>window.showSection esposta globalmente</li>
+                        <li>loadVouchers() aggiunto in showSection()</li>
+                        <li>Tutti gli onclick rimossi</li>
+                    </ul>
+                </div>
+                
+                <div class="text-center">
+                    <a href="/dashboard" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-bold">
+                        🚀 VAI ALLA DASHBOARD
+                    </a>
+                </div>
+            </div>
+        </div>
+    </body>
+    </html>
+  `)
+})
+
 app.get('/test-game', async (c) => {
   return c.html(`
     <!DOCTYPE html>
