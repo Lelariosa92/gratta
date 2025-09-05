@@ -645,11 +645,50 @@ app.get('/api/campaigns', async (c) => {
       
       // Fallback to mock data + dynamic campaigns
       const { MOCK_CAMPAIGNS } = await import('./utils/mock-data');
-      const staticCampaigns = MOCK_CAMPAIGNS.filter(camp => camp.client_id == clientId);
+      const staticCampaigns = MOCK_CAMPAIGNS.filter(camp => camp.client_id == clientId)
+        .map(camp => {
+          // Generate QR code URL and landing page slug for mock campaigns
+          let slug = camp.campaign_name.toLowerCase()
+            .replace(/[^a-z0-9]+/g, '-')
+            .replace(/(^-|-$)/g, '');
+          
+          // Special handling for main demo campaign to match existing URL
+          if (camp.id === 1 && camp.campaign_name === 'Promo Pizza Settembre') {
+            slug = 'mario-pizza-promo';
+          }
+          
+          const baseUrl = c.req.header('host') ? 
+            `https://${c.req.header('host')}` : 
+            'http://localhost:3000';
+            
+          return {
+            // Normalize mock data structure to match new campaigns
+            id: camp.id,
+            name: camp.campaign_name,
+            description: camp.campaign_description,
+            start_date: camp.start_date,
+            end_date: camp.end_date,
+            status: camp.is_active ? 'active' : 'inactive',
+            client_id: camp.client_id,
+            created_at: camp.created_at,
+            updated_at: camp.updated_at || camp.created_at,
+            business_name: 'Pizzeria Mario (Demo)',
+            // Add QR code fields
+            landing_page_slug: slug,
+            qr_code_url: `https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${baseUrl}/play/${slug}`,
+            total_qr_scans: 0,
+            total_games_played: 0,
+            total_prizes_won: 0,
+            conversion_rate: 0
+          };
+        });
+      
       const dynamicCampaigns = DYNAMIC_CAMPAIGNS.filter(camp => camp.client_id == clientId);
       
       // Combine static and dynamic campaigns, with dynamic ones first
       const allCampaigns = [...dynamicCampaigns, ...staticCampaigns];
+      
+      console.log('🔧 Normalized campaigns data:', allCampaigns.map(c => ({id: c.id, name: c.name})));
       
       return c.json({ success: true, campaigns: allCampaigns });
     }
@@ -707,6 +746,1535 @@ app.get('/api/client/:id/profile', async (c) => {
 
 // ============================================
 // QR CODE MANAGEMENT API
+// ============================================
+
+/**
+ * POST /api/campaigns - Crea nuova campagna
+ */
+app.post('/api/campaigns', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { DB } = c.env;
+    
+    const {
+      name,
+      description = '',
+      start_date,
+      end_date,
+      theme_id = 'food-warm', // Default theme
+      client_id = 1, // In real implementation, get from JWT
+      requires_registration = false,
+      registration_fields = ['email', 'phone', 'name'],
+      ask_marketing_consent = true,
+      privacy_policy_url = null
+    } = body;
+    
+    if (!name || !start_date || !end_date) {
+      return c.json({ error: 'Name, start_date e end_date sono richiesti' }, 400);
+    }
+    
+    // Validate dates
+    const startDate = new Date(start_date);
+    const endDate = new Date(end_date);
+    
+    if (startDate >= endDate) {
+      return c.json({ error: 'La data di fine deve essere successiva alla data di inizio' }, 400);
+    }
+    
+    try {
+      // Try database first
+      const registrationFieldsJson = JSON.stringify(registration_fields);
+      const result = await DB.prepare(`
+        INSERT INTO campaigns (
+          name, description, start_date, end_date, theme_id, client_id, status, 
+          requires_registration, registration_fields, privacy_policy_url,
+          created_at, updated_at
+        )
+        VALUES (?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, datetime('now'), datetime('now'))
+      `).bind(
+        name, description, start_date, end_date, theme_id, client_id,
+        requires_registration, registrationFieldsJson, privacy_policy_url
+      ).run();
+      
+      const campaignId = result.meta.last_row_id;
+      
+      // Get created campaign
+      const campaign = await DB.prepare(`
+        SELECT c.*, cc.business_name 
+        FROM campaigns c 
+        JOIN commercial_clients cc ON c.client_id = cc.id 
+        WHERE c.id = ?
+      `).bind(campaignId).first();
+      
+      return c.json({ 
+        success: true, 
+        message: 'Campagna creata con successo!',
+        campaign: campaign 
+      });
+      
+    } catch (dbError) {
+      console.log('Database not available, using mock response');
+      
+      // Mock response for development - STRUTTURA UNIFICATA con mock data
+      const mockCampaign = {
+        id: Math.floor(Math.random() * 1000) + 1000,
+        client_id,
+        campaign_name: name,        // CONSISTENTE con MOCK_CAMPAIGNS
+        campaign_description: description,  // CONSISTENTE con MOCK_CAMPAIGNS  
+        start_date,
+        end_date,
+        theme_id,                   // NUOVO: Tema assegnato
+        status: 'active',
+        is_active: true,           // CONSISTENTE con MOCK_CAMPAIGNS
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        business_name: 'Pizzeria Mario (Demo)'
+      };
+      
+      // IMPORTANTE: Salva la campagna nell'array globale per persistenza
+      DYNAMIC_CAMPAIGNS.push(mockCampaign);
+      console.log('📝 Campaign saved to DYNAMIC_CAMPAIGNS:', mockCampaign.name);
+      console.log('📊 Total campaigns now:', DYNAMIC_CAMPAIGNS.length);
+      
+      return c.json({ 
+        success: true, 
+        message: 'Campagna creata con successo! (Demo Mode)',
+        campaign: mockCampaign 
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error creating campaign:', error);
+    return c.json({ error: 'Errore interno del server' }, 500);
+  }
+});
+
+// ============================================
+// THEME SYSTEM APIs
+// ============================================
+
+/**
+ * GET /api/themes - Lista temi disponibili
+ */
+app.get('/api/themes', async (c) => {
+  try {
+    const clientId = c.req.query('client_id') || 1;
+    const { THEME_PRESETS } = await import('./utils/theme-system');
+    
+    // In futuro: get custom themes from database
+    // const customThemes = await DB.prepare(`SELECT * FROM themes WHERE client_id = ?`).bind(clientId).all();
+    
+    const themes = [
+      ...THEME_PRESETS,
+      // ...customThemes (when implemented)
+    ];
+    
+    return c.json({ success: true, themes });
+  } catch (error) {
+    console.error('Error fetching themes:', error);
+    return c.json({ success: false, error: 'Internal server error' }, 500);
+  }
+});
+
+/**
+ * POST /api/themes - Crea nuovo tema personalizzato
+ */
+app.post('/api/themes', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { DB } = c.env;
+    
+    const {
+      name,
+      description,
+      category = 'custom',
+      colors,
+      typography,
+      effects,
+      game,
+      assets,
+      client_id = 1
+    } = body;
+    
+    if (!name || !colors) {
+      return c.json({ error: 'Name and colors are required' }, 400);
+    }
+    
+    try {
+      // Try database first
+      const result = await DB.prepare(`
+        INSERT INTO themes (
+          name, description, category, colors, typography, effects, game_config, assets, client_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), datetime('now'))
+      `).bind(
+        name,
+        description,
+        category,
+        JSON.stringify(colors),
+        JSON.stringify(typography),
+        JSON.stringify(effects),
+        JSON.stringify(game),
+        JSON.stringify(assets),
+        client_id
+      ).run();
+      
+      const themeId = result.meta.last_row_id;
+      
+      return c.json({ 
+        success: true, 
+        message: 'Tema creato con successo!',
+        theme: { id: themeId, name, description, category }
+      });
+      
+    } catch (dbError) {
+      console.log('Database not available, using mock response for theme creation');
+      
+      // Mock response for development
+      const mockTheme = {
+        id: `custom-${Date.now()}`,
+        name,
+        description,
+        category,
+        colors,
+        typography,
+        effects,
+        game,
+        assets,
+        metadata: {
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          createdBy: client_id,
+          version: '1.0.0',
+          isDefault: false,
+          isPublic: false
+        }
+      };
+      
+      return c.json({ 
+        success: true, 
+        message: 'Tema creato con successo! (Demo Mode)',
+        theme: mockTheme 
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error creating theme:', error);
+    return c.json({ error: 'Errore interno del server' }, 500);
+  }
+});
+
+/**
+ * GET /api/themes/:id - Ottieni tema specifico
+ */
+app.get('/api/themes/:id', async (c) => {
+  try {
+    const themeId = c.req.param('id');
+    const { THEME_PRESETS } = await import('./utils/theme-system');
+    
+    // Check presets first
+    const presetTheme = THEME_PRESETS.find(t => t.id === themeId);
+    if (presetTheme) {
+      return c.json({ success: true, theme: presetTheme });
+    }
+    
+    // TODO: Check database for custom themes
+    
+    return c.json({ success: false, error: 'Theme not found' }, 404);
+    
+  } catch (error) {
+    console.error('Error fetching theme:', error);
+    return c.json({ success: false, error: 'Internal server error' }, 500);
+  }
+});
+
+// ============================================
+// PLAYER REGISTRATION API
+// ============================================
+
+/**
+ * POST /api/players/register - Registra nuovo giocatore
+ */
+app.post('/api/players/register', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { DB } = c.env;
+    
+    const {
+      campaign_id,
+      email,
+      phone,
+      first_name,
+      last_name,
+      date_of_birth,
+      city,
+      postal_code,
+      privacy_consent = true,
+      marketing_consent = false
+    } = body;
+    
+    // Validation
+    if (!campaign_id || !email || !first_name || !last_name) {
+      return c.json({ 
+        success: false, 
+        error: 'Campaign ID, email, nome e cognome sono obbligatori' 
+      }, 400);
+    }
+    
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return c.json({ 
+        success: false, 
+        error: 'Formato email non valido' 
+      }, 400);
+    }
+    
+    try {
+      // Check if player already registered for this campaign
+      const existingPlayer = await DB.prepare(`
+        SELECT id FROM registered_players 
+        WHERE campaign_id = ? AND email = ?
+      `).bind(campaign_id, email.toLowerCase()).first();
+      
+      if (existingPlayer) {
+        return c.json({ 
+          success: false, 
+          error: 'Email già registrata per questa campagna' 
+        }, 409);
+      }
+      
+      // Get client IP (simplified)
+      const ipAddress = c.req.header('CF-Connecting-IP') || 
+                       c.req.header('X-Forwarded-For') || 
+                       'unknown';
+      const userAgent = c.req.header('User-Agent') || 'unknown';
+      
+      // Insert player
+      const result = await DB.prepare(`
+        INSERT INTO registered_players (
+          campaign_id, email, phone, first_name, last_name, 
+          date_of_birth, city, postal_code, marketing_consent, 
+          privacy_consent, registration_date, ip_address, user_agent
+        )
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'), ?, ?)
+      `).bind(
+        campaign_id, email.toLowerCase(), phone, first_name, last_name,
+        date_of_birth, city, postal_code, marketing_consent, 
+        privacy_consent, ipAddress, userAgent
+      ).run();
+      
+      const playerId = result.meta.last_row_id;
+      
+      // Record privacy consents
+      await DB.prepare(`
+        INSERT INTO privacy_consents (player_id, campaign_id, consent_type, consent_given, ip_address, user_agent)
+        VALUES (?, ?, 'data_processing', ?, ?, ?)
+      `).bind(playerId, campaign_id, privacy_consent, ipAddress, userAgent).run();
+      
+      if (marketing_consent) {
+        await DB.prepare(`
+          INSERT INTO privacy_consents (player_id, campaign_id, consent_type, consent_given, ip_address, user_agent)
+          VALUES (?, ?, 'marketing', ?, ?, ?)
+        `).bind(playerId, campaign_id, marketing_consent, ipAddress, userAgent).run();
+      }
+      
+      // Get registered player data
+      const player = await DB.prepare(`
+        SELECT id, campaign_id, email, first_name, last_name, registration_date
+        FROM registered_players WHERE id = ?
+      `).bind(playerId).first();
+      
+      console.log('✅ Player registered successfully:', player.email);
+      
+      return c.json({ 
+        success: true, 
+        message: 'Registrazione completata con successo',
+        player: player
+      });
+      
+    } catch (dbError) {
+      console.error('Database error during registration:', dbError);
+      
+      // Fallback: simulate registration for demo
+      console.log('📝 Using mock registration (database not available)');
+      
+      const mockPlayer = {
+        id: Date.now(),
+        campaign_id: campaign_id,
+        email: email.toLowerCase(),
+        first_name: first_name,
+        last_name: last_name,
+        registration_date: new Date().toISOString()
+      };
+      
+      return c.json({ 
+        success: true, 
+        message: 'Registrazione completata (modalità demo)',
+        player: mockPlayer
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error in player registration:', error);
+    return c.json({ 
+      success: false, 
+      error: 'Errore interno del server' 
+    }, 500);
+  }
+});
+
+/**
+ * GET /api/players - Lista giocatori registrati con controlli accesso
+ * Query params: client_id, campaign_id, search, date_from, date_to, consent_filter
+ */
+app.get('/api/players', async (c) => {
+  try {
+    const { DB } = c.env;
+    const url = new URL(c.req.url);
+    
+    // Parameters
+    const clientId = url.searchParams.get('client_id');
+    const campaignId = url.searchParams.get('campaign_id');
+    const search = url.searchParams.get('search') || '';
+    const dateFrom = url.searchParams.get('date_from');
+    const dateTo = url.searchParams.get('date_to');
+    const consentFilter = url.searchParams.get('consent_filter');
+    const userRole = url.searchParams.get('user_role') || 'commercial_client'; // Default role
+    
+    // 🔒 ROLE-BASED ACCESS CONTROL
+    let whereClause = 'WHERE 1=1';
+    let params = [];
+    
+    // Commercial clients can only see their own players
+    if (userRole === 'commercial_client' && clientId) {
+      whereClause += ' AND c.client_id = ?';
+      params.push(clientId);
+    }
+    // Super admins see all players (no additional filter)
+    
+    // Campaign filter
+    if (campaignId) {
+      whereClause += ' AND rp.campaign_id = ?';
+      params.push(campaignId);
+    }
+    
+    // Search filter (email or name)
+    if (search) {
+      whereClause += ' AND (rp.email LIKE ? OR rp.first_name LIKE ? OR rp.last_name LIKE ?)';
+      const searchParam = `%${search}%`;
+      params.push(searchParam, searchParam, searchParam);
+    }
+    
+    // Date range filter
+    if (dateFrom) {
+      whereClause += ' AND DATE(rp.registration_date) >= ?';
+      params.push(dateFrom);
+    }
+    if (dateTo) {
+      whereClause += ' AND DATE(rp.registration_date) <= ?';
+      params.push(dateTo);
+    }
+    
+    // Marketing consent filter
+    if (consentFilter === 'marketing_yes') {
+      whereClause += ' AND rp.marketing_consent = 1';
+    } else if (consentFilter === 'marketing_no') {
+      whereClause += ' AND rp.marketing_consent = 0';
+    }
+    
+    try {
+      // Get players with campaign and business info
+      const playersQuery = `
+        SELECT 
+          rp.*,
+          c.campaign_name,
+          cc.business_name,
+          cc.business_category,
+          (SELECT COUNT(*) FROM game_sessions gs WHERE gs.player_id = rp.id) as total_games_played,
+          (SELECT COUNT(*) FROM game_sessions gs WHERE gs.player_id = rp.id AND gs.won = 1) as total_prizes_won
+        FROM registered_players rp
+        JOIN campaigns c ON rp.campaign_id = c.id
+        JOIN commercial_clients cc ON c.client_id = cc.id
+        ${whereClause}
+        ORDER BY rp.registration_date DESC
+        LIMIT 100
+      `;
+      
+      console.log('📊 Players query:', playersQuery);
+      console.log('📊 Query params:', params);
+      
+      const players = await DB.prepare(playersQuery).bind(...params).all();
+      
+      // Get summary statistics
+      const statsQuery = `
+        SELECT 
+          COUNT(*) as total_players,
+          SUM(CASE WHEN rp.marketing_consent = 1 THEN 1 ELSE 0 END) as marketing_consent_count,
+          SUM(CASE WHEN DATE(rp.registration_date) >= DATE('now', 'start of month') THEN 1 ELSE 0 END) as this_month_count,
+          SUM(CASE WHEN EXISTS(SELECT 1 FROM game_sessions gs WHERE gs.player_id = rp.id AND gs.won = 1) THEN 1 ELSE 0 END) as winners_count
+        FROM registered_players rp
+        JOIN campaigns c ON rp.campaign_id = c.id
+        ${whereClause}
+      `;
+      
+      const stats = await DB.prepare(statsQuery).bind(...params).first();
+      
+      console.log('✅ Players retrieved:', players.results?.length || 0);
+      
+      return c.json({
+        success: true,
+        players: players.results || [],
+        stats: stats || {
+          total_players: 0,
+          marketing_consent_count: 0,
+          this_month_count: 0,
+          winners_count: 0
+        }
+      });
+      
+    } catch (dbError) {
+      console.error('Database error getting players:', dbError);
+      
+      // Mock data fallback for demo
+      console.log('📊 Using mock players data (database not available)');
+      
+      const mockPlayers = [
+        {
+          id: 1,
+          campaign_id: 1,
+          email: 'mario.rossi@gmail.com',
+          first_name: 'Mario',
+          last_name: 'Rossi',
+          phone: '+39 333 1234567',
+          city: 'Milano',
+          marketing_consent: true,
+          registration_date: '2024-09-15T10:30:00Z',
+          campaign_name: 'Promo Pizza Settembre',
+          business_name: 'Pizzeria Mario',
+          business_category: 'Pizzeria',
+          total_games_played: 3,
+          total_prizes_won: 1
+        },
+        {
+          id: 2,
+          campaign_id: 1,
+          email: 'giulia.bianchi@yahoo.it',
+          first_name: 'Giulia',
+          last_name: 'Bianchi',
+          phone: '+39 345 9876543',
+          city: 'Roma',
+          marketing_consent: false,
+          registration_date: '2024-09-14T15:45:00Z',
+          campaign_name: 'Promo Pizza Settembre',
+          business_name: 'Pizzeria Mario',
+          business_category: 'Pizzeria',
+          total_games_played: 2,
+          total_prizes_won: 0
+        },
+        {
+          id: 3,
+          campaign_id: 1,
+          email: 'luca.verdi@hotmail.com',
+          first_name: 'Luca',
+          last_name: 'Verdi',
+          phone: '+39 380 5555666',
+          city: 'Napoli',
+          marketing_consent: true,
+          registration_date: '2024-09-13T09:15:00Z',
+          campaign_name: 'Promo Pizza Settembre',
+          business_name: 'Pizzeria Mario',
+          business_category: 'Pizzeria',
+          total_games_played: 1,
+          total_prizes_won: 1
+        }
+      ];
+      
+      // Filter mock data based on role
+      let filteredPlayers = mockPlayers;
+      if (userRole === 'commercial_client' && clientId && clientId !== '1') {
+        filteredPlayers = []; // Only client_id=1 has data in mock
+      }
+      
+      const mockStats = {
+        total_players: filteredPlayers.length,
+        marketing_consent_count: filteredPlayers.filter(p => p.marketing_consent).length,
+        this_month_count: filteredPlayers.length, // Assume all recent
+        winners_count: filteredPlayers.filter(p => p.total_prizes_won > 0).length
+      };
+      
+      return c.json({
+        success: true,
+        players: filteredPlayers,
+        stats: mockStats
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error getting players:', error);
+    return c.json({
+      success: false,
+      error: 'Errore interno del server'
+    }, 500);
+  }
+});
+
+/**
+ * GET /api/players/export - Export CSV dei giocatori
+ */
+app.get('/api/players/export', async (c) => {
+  try {
+    const { DB } = c.env;
+    const url = new URL(c.req.url);
+    
+    const clientId = url.searchParams.get('client_id');
+    const userRole = url.searchParams.get('user_role') || 'commercial_client';
+    
+    // Same access control as players list
+    let whereClause = 'WHERE 1=1';
+    let params = [];
+    
+    if (userRole === 'commercial_client' && clientId) {
+      whereClause += ' AND c.client_id = ?';
+      params.push(clientId);
+    }
+    
+    try {
+      const playersQuery = `
+        SELECT 
+          rp.first_name as "Nome",
+          rp.last_name as "Cognome", 
+          rp.email as "Email",
+          rp.phone as "Telefono",
+          rp.city as "Città",
+          rp.date_of_birth as "Data Nascita",
+          rp.marketing_consent as "Consenso Marketing",
+          rp.registration_date as "Data Registrazione",
+          c.campaign_name as "Campagna",
+          cc.business_name as "Azienda"
+        FROM registered_players rp
+        JOIN campaigns c ON rp.campaign_id = c.id
+        JOIN commercial_clients cc ON c.client_id = cc.id
+        ${whereClause}
+        ORDER BY rp.registration_date DESC
+      `;
+      
+      const players = await DB.prepare(playersQuery).bind(...params).all();
+      
+      // Generate CSV
+      const headers = ['Nome', 'Cognome', 'Email', 'Telefono', 'Città', 'Data Nascita', 'Consenso Marketing', 'Data Registrazione', 'Campagna', 'Azienda'];
+      let csvContent = headers.join(',') + '\\n';
+      
+      (players.results || []).forEach(player => {
+        const row = headers.map(header => {
+          let value = player[header] || '';
+          if (header === 'Consenso Marketing') {
+            value = player[header] ? 'Sì' : 'No';
+          }
+          // Escape CSV fields
+          return '"' + String(value).replace(/"/g, '""') + '"';
+        });
+        csvContent += row.join(',') + '\\n';
+      });
+      
+      return new Response(csvContent, {
+        headers: {
+          'Content-Type': 'text/csv',
+          'Content-Disposition': 'attachment; filename="nominativi_' + new Date().toISOString().split('T')[0] + '.csv"'
+        }
+      });
+      
+    } catch (dbError) {
+      console.error('Database error exporting players:', dbError);
+      
+      // Mock CSV for demo
+      const mockCsv = 'Nome,Cognome,Email,Telefono,Città,Data Nascita,Consenso Marketing,Data Registrazione,Campagna,Azienda\\n"Mario","Rossi","mario.rossi@gmail.com","+39 333 1234567","Milano","","Sì","2024-09-15","Promo Pizza Settembre","Pizzeria Mario"\\n';
+      
+      return new Response(mockCsv, {
+        headers: {
+          'Content-Type': 'text/csv',
+          'Content-Disposition': 'attachment; filename="nominativi_demo_' + new Date().toISOString().split('T')[0] + '.csv"'
+        }
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error exporting players:', error);
+    return c.json({
+      success: false,
+      error: 'Errore durante esportazione'
+    }, 500);
+  }
+});
+
+// ============================================
+// GAME SESSIONS & VOUCHERS API
+// ============================================
+
+/**
+ * POST /api/game/check-eligibility - Verifica se giocatore può giocare
+ */
+app.post('/api/game/check-eligibility', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { DB } = c.env;
+    
+    const {
+      campaign_id,
+      player_id = null,
+      player_fingerprint = null
+    } = body;
+    
+    if (!campaign_id) {
+      return c.json({
+        success: false,
+        error: 'Campaign ID richiesto'
+      }, 400);
+    }
+    
+    try {
+      // Check if campaign is active
+      const campaign = await DB.prepare(`
+        SELECT id, campaign_name, is_active, end_date, max_total_winners, current_winners_count
+        FROM campaigns 
+        WHERE id = ? AND is_active = TRUE
+      `).bind(campaign_id).first();
+      
+      if (!campaign) {
+        return c.json({
+          can_play: false,
+          reason: 'campaign_not_found',
+          message: 'Campagna non trovata o non attiva'
+        });
+      }
+      
+      // Check if campaign has ended
+      if (campaign.end_date && new Date() > new Date(campaign.end_date)) {
+        return c.json({
+          can_play: false,
+          reason: 'campaign_ended',
+          message: 'Campagna scaduta'
+        });
+      }
+      
+      // Check max winners limit
+      if (campaign.max_total_winners && campaign.current_winners_count >= campaign.max_total_winners) {
+        return c.json({
+          can_play: false,
+          reason: 'max_winners_reached',
+          message: 'Limite massimo vincitori raggiunto'
+        });
+      }
+      
+      // Check if player already played for this campaign
+      let existingSession = null;
+      
+      if (player_id) {
+        // Registered player check
+        existingSession = await DB.prepare(`
+          SELECT id, won, played_at FROM game_sessions 
+          WHERE player_id = ? AND campaign_id = ?
+        `).bind(player_id, campaign_id).first();
+      } else if (player_fingerprint) {
+        // Anonymous player check by fingerprint
+        existingSession = await DB.prepare(`
+          SELECT id, won, played_at FROM game_sessions 
+          WHERE player_fingerprint = ? AND campaign_id = ?
+        `).bind(player_fingerprint, campaign_id).first();
+      }
+      
+      if (existingSession) {
+        return c.json({
+          can_play: false,
+          reason: 'already_played',
+          message: 'Hai già partecipato a questa campagna',
+          previous_session: {
+            played_at: existingSession.played_at,
+            won: existingSession.won
+          }
+        });
+      }
+      
+      return c.json({
+        can_play: true,
+        campaign: {
+          id: campaign.id,
+          name: campaign.campaign_name
+        }
+      });
+      
+    } catch (dbError) {
+      console.error('Database error checking eligibility:', dbError);
+      
+      // Mock response for demo
+      return c.json({
+        can_play: true,
+        campaign: {
+          id: campaign_id,
+          name: 'Demo Campaign'
+        },
+        _mock: true
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error checking game eligibility:', error);
+    return c.json({
+      success: false,
+      error: 'Errore interno del server'
+    }, 500);
+  }
+});
+
+/**
+ * POST /api/game/session - Registra sessione di gioco e genera buono se vincente
+ */
+app.post('/api/game/session', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { DB } = c.env;
+    
+    const {
+      campaign_id,
+      player_id = null,
+      player_fingerprint = null,
+      won = false,
+      prize_id = null,
+      session_data = {}
+    } = body;
+    
+    if (!campaign_id) {
+      return c.json({
+        success: false,
+        error: 'Campaign ID richiesto'
+      }, 400);
+    }
+    
+    // Get client info
+    const ipAddress = c.req.header('CF-Connecting-IP') || 
+                     c.req.header('X-Forwarded-For') || 
+                     'unknown';
+    const userAgent = c.req.header('User-Agent') || 'unknown';
+    const sessionId = 'gs_' + Date.now() + '_' + Math.random().toString(36).substring(7);
+    
+    try {
+      // Record game session
+      const sessionResult = await DB.prepare(`
+        INSERT INTO game_sessions (
+          session_id, campaign_id, player_id, player_fingerprint,
+          won, prize_id, played_at, ip_address, user_agent, session_data
+        )
+        VALUES (?, ?, ?, ?, ?, ?, datetime('now'), ?, ?, ?)
+      `).bind(
+        sessionId, campaign_id, player_id, player_fingerprint,
+        won, prize_id, ipAddress, userAgent, JSON.stringify(session_data)
+      ).run();
+      
+      const gameSessionId = sessionResult.meta.last_row_id;
+      
+      let voucherInfo = null;
+      
+      // Generate voucher if won
+      if (won && prize_id) {
+        voucherInfo = await generatePrizeVoucher({
+          DB,
+          campaign_id,
+          player_id,
+          game_session_id: gameSessionId,
+          prize_id,
+          ip_address: ipAddress,
+          user_agent: userAgent
+        });
+      }
+      
+      // Update campaign winners count
+      if (won) {
+        await DB.prepare(`
+          UPDATE campaigns 
+          SET current_winners_count = current_winners_count + 1 
+          WHERE id = ?
+        `).bind(campaign_id).run();
+      }
+      
+      return c.json({
+        success: true,
+        session: {
+          id: gameSessionId,
+          session_id: sessionId,
+          won: won,
+          voucher: voucherInfo
+        }
+      });
+      
+    } catch (dbError) {
+      console.error('Database error recording session:', dbError);
+      
+      // Mock response for demo
+      let mockVoucher = null;
+      if (won && prize_id) {
+        mockVoucher = {
+          code: 'DEMO-' + Date.now().toString().slice(-6).toUpperCase(),
+          prize_name: 'Premio Demo',
+          expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+          pdf_download_url: '/api/voucher/demo-voucher.pdf'
+        };
+      }
+      
+      return c.json({
+        success: true,
+        session: {
+          id: Date.now(),
+          session_id: sessionId,
+          won: won,
+          voucher: mockVoucher
+        },
+        _mock: true
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error recording game session:', error);
+    return c.json({
+      success: false,
+      error: 'Errore interno del server'
+    }, 500);
+  }
+});
+
+/**
+ * Funzione helper per generare voucher premio
+ */
+async function generatePrizeVoucher({ DB, campaign_id, player_id, game_session_id, prize_id, ip_address, user_agent }) {
+  try {
+    // Get prize info
+    const prize = await DB.prepare(`
+      SELECT * FROM campaign_prizes WHERE id = ?
+    `).bind(prize_id).first();
+    
+    if (!prize) {
+      throw new Error('Prize not found');
+    }
+    
+    // Generate unique voucher code
+    const voucherCode = 'VOU-' + Date.now().toString().slice(-6) + '-' + Math.random().toString(36).substring(2, 8).toUpperCase();
+    
+    // Set expiry date (30 days from now by default)
+    const expiresAt = new Date();
+    expiresAt.setDate(expiresAt.getDate() + 30);
+    
+    // Insert voucher
+    const voucherResult = await DB.prepare(`
+      INSERT INTO prize_vouchers (
+        voucher_code, campaign_id, player_id, game_session_id,
+        prize_name, prize_description, prize_value,
+        expires_at, ip_address, user_agent
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      voucherCode, campaign_id, player_id, game_session_id,
+      prize.prize_name, prize.prize_description, prize.prize_value || 0,
+      expiresAt.toISOString(), ip_address, user_agent
+    ).run();
+    
+    // Update prize quantity if tracked
+    if (prize.quantity_remaining !== null && prize.quantity_remaining > 0) {
+      await DB.prepare(`
+        UPDATE campaign_prizes 
+        SET quantity_remaining = quantity_remaining - 1 
+        WHERE id = ?
+      `).bind(prize_id).run();
+    }
+    
+    return {
+      id: voucherResult.meta.last_row_id,
+      code: voucherCode,
+      prize_name: prize.prize_name,
+      prize_description: prize.prize_description,
+      expires_at: expiresAt.toISOString(),
+      pdf_download_url: `/api/voucher/${voucherCode}/pdf`
+    };
+    
+  } catch (error) {
+    console.error('Error generating voucher:', error);
+    throw error;
+  }
+}
+
+/**
+ * GET /api/voucher/:code/pdf - Genera e scarica PDF del buono premio
+ */
+app.get('/api/voucher/:code/pdf', async (c) => {
+  try {
+    const voucherCode = c.req.param('code');
+    const { DB } = c.env;
+    
+    try {
+      // Get voucher with campaign and business info
+      const voucher = await DB.prepare(`
+        SELECT 
+          v.*,
+          c.campaign_name,
+          cc.business_name,
+          cc.logo_url,
+          cc.primary_color,
+          cc.secondary_color,
+          rp.first_name,
+          rp.last_name,
+          rp.email
+        FROM prize_vouchers v
+        JOIN campaigns c ON v.campaign_id = c.id
+        JOIN commercial_clients cc ON c.client_id = cc.id
+        LEFT JOIN registered_players rp ON v.player_id = rp.id
+        WHERE v.voucher_code = ? AND v.status = 'active'
+      `).bind(voucherCode).first();
+      
+      if (!voucher) {
+        return c.json({ error: 'Buono non trovato o scaduto' }, 404);
+      }
+      
+      // Update download count
+      await DB.prepare(`
+        UPDATE prize_vouchers SET download_count = download_count + 1 WHERE id = ?
+      `).bind(voucher.id).run();
+      
+      // Record download
+      await DB.prepare(`
+        INSERT INTO voucher_downloads (voucher_id, ip_address, user_agent)
+        VALUES (?, ?, ?)
+      `).bind(
+        voucher.id,
+        c.req.header('CF-Connecting-IP') || 'unknown',
+        c.req.header('User-Agent') || 'unknown'
+      ).run();
+      
+      // Generate PDF content
+      const pdfContent = generateVoucherPDF(voucher);
+      
+      return new Response(pdfContent, {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="buono_${voucherCode}.pdf"`
+        }
+      });
+      
+    } catch (dbError) {
+      console.error('Database error getting voucher:', dbError);
+      
+      // Mock PDF for demo
+      const mockPdfContent = generateMockVoucherPDF(voucherCode);
+      
+      return new Response(mockPdfContent, {
+        headers: {
+          'Content-Type': 'application/pdf',
+          'Content-Disposition': `attachment; filename="buono_demo_${voucherCode}.pdf"`
+        }
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error generating voucher PDF:', error);
+    return c.json({ error: 'Errore nella generazione del PDF' }, 500);
+  }
+});
+
+/**
+ * GET /api/vouchers - Lista voucher per cliente
+ */
+app.get('/api/vouchers', async (c) => {
+  try {
+    const { DB } = c.env;
+    const clientId = c.req.query('client_id') || 1; // In real implementation, get from JWT
+    
+    try {
+      // Get vouchers for client's campaigns
+      const vouchers = await DB.prepare(`
+        SELECT 
+          v.*,
+          c.campaign_name,
+          rp.first_name,
+          rp.last_name,
+          rp.email
+        FROM prize_vouchers v
+        JOIN campaigns c ON v.campaign_id = c.id
+        LEFT JOIN registered_players rp ON v.player_id = rp.id
+        WHERE c.client_id = ?
+        ORDER BY v.generated_at DESC
+        LIMIT 100
+      `).bind(clientId).all();
+      
+      return c.json({ 
+        success: true, 
+        vouchers: vouchers.results || [],
+        total: vouchers.results?.length || 0
+      });
+      
+    } catch (dbError) {
+      console.log('Database not available, using mock vouchers');
+      
+      // Mock vouchers for demo
+      const mockVouchers = [
+        {
+          id: 1,
+          voucher_code: 'DEMO-001234',
+          campaign_name: 'Promo Pizza Settembre',
+          prize_name: 'Pizza Margherita Gratis',
+          prize_value: 15.00,
+          status: 'active',
+          generated_at: new Date(Date.now() - 2*24*60*60*1000).toISOString(),
+          expires_at: new Date(Date.now() + 28*24*60*60*1000).toISOString(),
+          download_count: 3,
+          redeemed_at: null,
+          first_name: 'Mario',
+          last_name: 'Rossi',
+          email: 'mario.rossi@example.com'
+        },
+        {
+          id: 2,
+          voucher_code: 'DEMO-005678',
+          campaign_name: 'Promo Pizza Settembre',
+          prize_name: '20% Sconto',
+          prize_value: null,
+          status: 'redeemed',
+          generated_at: new Date(Date.now() - 5*24*60*60*1000).toISOString(),
+          expires_at: new Date(Date.now() + 25*24*60*60*1000).toISOString(),
+          download_count: 1,
+          redeemed_at: new Date(Date.now() - 3*24*60*60*1000).toISOString(),
+          first_name: 'Giulia',
+          last_name: 'Bianchi',
+          email: 'giulia.bianchi@example.com'
+        },
+        {
+          id: 3,
+          voucher_code: 'DEMO-009876',
+          campaign_name: 'Promo Pizza Settembre',
+          prize_name: 'Bibita Omaggio',
+          prize_value: 3.50,
+          status: 'expired',
+          generated_at: new Date(Date.now() - 35*24*60*60*1000).toISOString(),
+          expires_at: new Date(Date.now() - 5*24*60*60*1000).toISOString(),
+          download_count: 0,
+          redeemed_at: null,
+          first_name: 'Luca',
+          last_name: 'Verdi',
+          email: 'luca.verdi@example.com'
+        }
+      ];
+      
+      return c.json({
+        success: true,
+        vouchers: mockVouchers,
+        total: mockVouchers.length,
+        _mock: true
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error fetching vouchers:', error);
+    return c.json({ success: false, error: 'Internal server error' }, 500);
+  }
+});
+
+/**
+ * POST /api/voucher/verify - Verifica validità di un buono premio
+ */
+app.post('/api/voucher/verify', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { DB } = c.env;
+    
+    const { voucher_code, client_id } = body;
+    
+    if (!voucher_code) {
+      return c.json({
+        success: false,
+        error: 'Codice buono richiesto'
+      }, 400);
+    }
+    
+    try {
+      // Verify voucher belongs to client
+      const voucher = await DB.prepare(`
+        SELECT 
+          v.*,
+          c.campaign_name,
+          cc.business_name,
+          cc.id as client_id,
+          rp.first_name,
+          rp.last_name,
+          rp.email
+        FROM prize_vouchers v
+        JOIN campaigns c ON v.campaign_id = c.id
+        JOIN commercial_clients cc ON c.client_id = cc.id
+        LEFT JOIN registered_players rp ON v.player_id = rp.id
+        WHERE v.voucher_code = ?
+      `).bind(voucher_code).first();
+      
+      if (!voucher) {
+        return c.json({
+          valid: false,
+          error: 'Codice buono non trovato'
+        });
+      }
+      
+      // Check client ownership
+      if (client_id && voucher.client_id.toString() !== client_id.toString()) {
+        return c.json({
+          valid: false,
+          error: 'Buono non appartiene al tuo business'
+        });
+      }
+      
+      // Check voucher status
+      if (voucher.status !== 'active') {
+        return c.json({
+          valid: false,
+          error: `Buono ${voucher.status === 'redeemed' ? 'già utilizzato' : 'non valido'}`,
+          voucher: {
+            code: voucher.voucher_code,
+            status: voucher.status,
+            redeemed_at: voucher.redeemed_at
+          }
+        });
+      }
+      
+      // Check expiry
+      if (voucher.expires_at && new Date() > new Date(voucher.expires_at)) {
+        return c.json({
+          valid: false,
+          error: 'Buono scaduto',
+          voucher: {
+            code: voucher.voucher_code,
+            expires_at: voucher.expires_at
+          }
+        });
+      }
+      
+      return c.json({
+        valid: true,
+        voucher: {
+          code: voucher.voucher_code,
+          prize_name: voucher.prize_name,
+          prize_description: voucher.prize_description,
+          prize_value: voucher.prize_value,
+          campaign_name: voucher.campaign_name,
+          generated_at: voucher.generated_at,
+          expires_at: voucher.expires_at,
+          player: voucher.first_name ? {
+            name: `${voucher.first_name} ${voucher.last_name}`,
+            email: voucher.email
+          } : null
+        }
+      });
+      
+    } catch (dbError) {
+      console.error('Database error verifying voucher:', dbError);
+      
+      // Mock verification for demo
+      if (voucher_code.startsWith('DEMO-') || voucher_code.startsWith('VOU-')) {
+        return c.json({
+          valid: true,
+          voucher: {
+            code: voucher_code,
+            prize_name: 'Premio Demo',
+            prize_description: 'Buono demo per test funzionalità',
+            prize_value: 10.00,
+            campaign_name: 'Campagna Demo',
+            generated_at: new Date().toISOString(),
+            expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+            player: {
+              name: 'Mario Rossi',
+              email: 'mario@demo.com'
+            }
+          },
+          _mock: true
+        });
+      }
+      
+      return c.json({
+        valid: false,
+        error: 'Codice buono non trovato'
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error verifying voucher:', error);
+    return c.json({
+      success: false,
+      error: 'Errore interno del server'
+    }, 500);
+  }
+});
+
+/**
+ * POST /api/voucher/redeem - Riscatta buono premio (marca come utilizzato)
+ */
+app.post('/api/voucher/redeem', async (c) => {
+  try {
+    const body = await c.req.json();
+    const { DB } = c.env;
+    
+    const { voucher_code, client_id, redeemed_by = 'staff' } = body;
+    
+    if (!voucher_code) {
+      return c.json({
+        success: false,
+        error: 'Codice buono richiesto'
+      }, 400);
+    }
+    
+    try {
+      // First verify the voucher is valid and belongs to client
+      const voucher = await DB.prepare(`
+        SELECT v.*, c.client_id 
+        FROM prize_vouchers v
+        JOIN campaigns c ON v.campaign_id = c.id
+        WHERE v.voucher_code = ? AND v.status = 'active'
+      `).bind(voucher_code).first();
+      
+      if (!voucher) {
+        return c.json({
+          success: false,
+          error: 'Buono non trovato o già utilizzato'
+        });
+      }
+      
+      // Check client ownership
+      if (client_id && voucher.client_id.toString() !== client_id.toString()) {
+        return c.json({
+          success: false,
+          error: 'Buono non appartiene al tuo business'
+        });
+      }
+      
+      // Mark as redeemed
+      await DB.prepare(`
+        UPDATE prize_vouchers 
+        SET status = 'redeemed', redeemed_at = datetime('now'), redeemed_by = ?
+        WHERE id = ?
+      `).bind(redeemed_by, voucher.id).run();
+      
+      return c.json({
+        success: true,
+        message: 'Buono riscattato con successo',
+        voucher: {
+          code: voucher_code,
+          prize_name: voucher.prize_name,
+          redeemed_at: new Date().toISOString()
+        }
+      });
+      
+    } catch (dbError) {
+      console.error('Database error redeeming voucher:', dbError);
+      
+      // Mock redemption for demo
+      return c.json({
+        success: true,
+        message: 'Buono riscattato con successo (demo)',
+        voucher: {
+          code: voucher_code,
+          prize_name: 'Premio Demo',
+          redeemed_at: new Date().toISOString()
+        },
+        _mock: true
+      });
+    }
+    
+  } catch (error) {
+    console.error('Error redeeming voucher:', error);
+    return c.json({
+      success: false,
+      error: 'Errore interno del server'
+    }, 500);
+  }
+});
+
+/**
+ * Funzione helper per generare PDF buono premio
+ */
+function generateVoucherPDF(voucher) {
+  // Simplified PDF generation - in production use proper PDF library
+  const pdfContent = `%PDF-1.4
+1 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+2 0 obj
+<<
+/Type /Pages
+/Kids [3 0 R]
+/Count 1
+>>
+endobj
+3 0 obj
+<<
+/Type /Page
+/Parent 2 0 R
+/MediaBox [0 0 612 792]
+/Contents 4 0 R
+/Resources <<
+/Font <<
+/F1 5 0 R
+>>
+>>
+>>
+endobj
+4 0 obj
+<<
+/Length 200
+>>
+stream
+BT
+/F1 24 Tf
+100 700 Td
+(BUONO PREMIO) Tj
+/F1 16 Tf
+100 650 Td
+(${voucher.business_name}) Tj
+100 600 Td
+(Premio: ${voucher.prize_name}) Tj
+100 550 Td
+(Codice: ${voucher.voucher_code}) Tj
+100 500 Td
+(Scade: ${new Date(voucher.expires_at).toLocaleDateString('it-IT')}) Tj
+ET
+endstream
+endobj
+5 0 obj
+<<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica
+>>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000010 00000 n 
+0000000053 00000 n 
+0000000109 00000 n 
+0000000158 00000 n 
+0000000369 00000 n 
+trailer
+<<
+/Size 6
+/Root 1 0 R
+>>
+startxref
+422
+%%EOF`;
+
+  return pdfContent;
+}
+
+/**
+ * Funzione helper per generare PDF demo
+ */
+function generateMockVoucherPDF(voucherCode) {
+  const expiryDate = new Date(Date.now() + 30*24*60*60*1000).toLocaleDateString('it-IT');
+  
+  // Create a more complete PDF with proper structure
+  const mockContent = `%PDF-1.4
+1 0 obj
+<<
+/Type /Catalog
+/Pages 2 0 R
+>>
+endobj
+
+2 0 obj
+<<
+/Type /Pages
+/Kids [3 0 R]
+/Count 1
+>>
+endobj
+
+3 0 obj
+<<
+/Type /Page
+/Parent 2 0 R
+/MediaBox [0 0 595 842]
+/Resources <<
+  /Font <<
+    /F1 4 0 R
+  >>
+>>
+/Contents 5 0 R
+>>
+endobj
+
+4 0 obj
+<<
+/Type /Font
+/Subtype /Type1
+/BaseFont /Helvetica-Bold
+>>
+endobj
+
+5 0 obj
+<<
+/Length 800
+>>
+stream
+BT
+/F1 24 Tf
+50 750 Td
+(BUONO PREMIO - PIZZERIA MARIO) Tj
+0 -40 Td
+/F1 18 Tf
+(=====================================) Tj
+0 -60 Td
+/F1 16 Tf
+(Premio: Pizza Margherita Gratis) Tj
+0 -40 Td
+(Codice Voucher: ${voucherCode}) Tj
+0 -40 Td
+(Valido fino al: ${expiryDate}) Tj
+0 -60 Td
+/F1 12 Tf
+(Istruzioni:) Tj
+0 -20 Td
+(1. Presenta questo voucher in pizzeria) Tj
+0 -15 Td
+(2. Mostra il codice al personale) Tj
+0 -15 Td
+(3. Il premio verra verificato e consegnato) Tj
+0 -60 Td
+/F1 10 Tf
+(Pizzeria Mario - Via Roma 123, Milano) Tj
+0 -15 Td
+(Tel: +39 02 1234567) Tj
+0 -30 Td
+(Generato: ${new Date().toLocaleString('it-IT')}) Tj
+0 -15 Td
+(Powered by GrattaVinci Pro) Tj
+ET
+endstream
+endobj
+
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000074 00000 n 
+0000000120 00000 n 
+0000000279 00000 n 
+0000000364 00000 n 
+trailer
+<<
+/Size 6
+/Root 1 0 R
+>>
+startxref
+1215
+%%EOF`;
+
+  // Convert to Uint8Array for proper binary handling
+  const encoder = new TextEncoder();
+  return encoder.encode(mockContent);
+}
+
 // ============================================
 
 /**
@@ -1845,6 +3413,15 @@ app.get('/dashboard', async (c) => {
                             <a href="#qr-codes" data-section="qr-codes" class="nav-link section-link text-gray-500 hover:text-gray-700 px-3 py-2 text-sm font-medium">
                                 <i class="fas fa-qrcode mr-1"></i>QR Codes
                             </a>
+                            <a href="#vouchers" data-section="vouchers" class="nav-link section-link text-gray-500 hover:text-gray-700 px-3 py-2 text-sm font-medium">
+                                <i class="fas fa-ticket-alt mr-1"></i>Voucher
+                            </a>
+                            <a href="#themes" data-section="themes" class="nav-link section-link text-gray-500 hover:text-gray-700 px-3 py-2 text-sm font-medium">
+                                <i class="fas fa-palette mr-1"></i>Temi
+                            </a>
+                            <a href="#players" data-section="players" class="nav-link section-link text-gray-500 hover:text-gray-700 px-3 py-2 text-sm font-medium">
+                                <i class="fas fa-users mr-1"></i>Nominativi
+                            </a>
                             <a href="#analytics" data-section="analytics" class="nav-link section-link text-gray-500 hover:text-gray-700 px-3 py-2 text-sm font-medium">
                                 <i class="fas fa-chart-line mr-1"></i>Analytics
                             </a>
@@ -2109,6 +3686,189 @@ app.get('/dashboard', async (c) => {
                 </div>
             </div>
 
+            <!-- Themes Section -->
+            <div id="section-themes" class="dashboard-section hidden">
+                <div class="bg-white rounded-xl shadow-sm border">
+                    <div class="p-6 border-b border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xl font-semibold text-gray-900">
+                                <i class="fas fa-palette mr-2 text-pink-600"></i>Temi Grafici
+                            </h2>
+                            <button id="create-theme-btn" class="bg-pink-600 hover:bg-pink-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                <i class="fas fa-plus mr-2"></i>Nuovo Tema
+                            </button>
+                        </div>
+                        <p class="text-gray-600 text-sm mt-2">Personalizza l'aspetto del gioco gratta e vinci per il tuo brand</p>
+                    </div>
+                    <div class="p-6">
+                        <!-- Theme Presets Grid -->
+                        <div class="mb-8">
+                            <h3 class="text-lg font-medium text-gray-900 mb-4">Temi Predefiniti</h3>
+                            <div id="theme-presets-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                <!-- Themes will be loaded here -->
+                                <div class="text-center py-8 col-span-full">
+                                    <i class="fas fa-spinner fa-spin text-2xl text-gray-400 mb-2"></i>
+                                    <p class="text-gray-500">Caricamento temi...</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Custom Themes -->
+                        <div id="custom-themes-section" class="hidden">
+                            <h3 class="text-lg font-medium text-gray-900 mb-4">I Tuoi Temi Personalizzati</h3>
+                            <div id="custom-themes-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                                <!-- Custom themes will be loaded here -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 👥 NOMINATIVI SECTION -->
+            <div id="section-players" class="dashboard-section hidden">
+                <div class="bg-white rounded-xl shadow-sm border">
+                    <div class="p-6 border-b border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xl font-semibold text-gray-900">
+                                <i class="fas fa-users mr-2 text-blue-600"></i>Gestione Nominativi
+                            </h2>
+                            <div class="flex space-x-3">
+                                <button id="export-players-btn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                    <i class="fas fa-download mr-2"></i>Esporta CSV
+                                </button>
+                                <div class="relative">
+                                    <select id="players-campaign-filter" class="bg-white border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                        <option value="">Tutte le campagne</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Filtri di ricerca -->
+                        <div class="mt-4 grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div>
+                                <input type="text" id="players-search" placeholder="Cerca per email o nome..." 
+                                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                            <div>
+                                <input type="date" id="players-date-from" 
+                                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                            <div>
+                                <input type="date" id="players-date-to" 
+                                       class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                            </div>
+                            <div>
+                                <select id="players-consent-filter" class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                                    <option value="">Tutti i consensi</option>
+                                    <option value="marketing_yes">Con consenso marketing</option>
+                                    <option value="marketing_no">Senza consenso marketing</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Players Stats Cards -->
+                    <div class="p-6 border-b border-gray-200 bg-gray-50">
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+                            <div class="bg-white rounded-lg shadow p-4">
+                                <div class="flex items-center">
+                                    <div class="p-2 bg-blue-100 rounded-lg">
+                                        <i class="fas fa-users text-blue-600"></i>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Totale Registrati</p>
+                                        <p id="stats-total-players" class="text-2xl font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white rounded-lg shadow p-4">
+                                <div class="flex items-center">
+                                    <div class="p-2 bg-green-100 rounded-lg">
+                                        <i class="fas fa-envelope text-green-600"></i>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Consenso Marketing</p>
+                                        <p id="stats-marketing-consent" class="text-2xl font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white rounded-lg shadow p-4">
+                                <div class="flex items-center">
+                                    <div class="p-2 bg-orange-100 rounded-lg">
+                                        <i class="fas fa-calendar text-orange-600"></i>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Questo Mese</p>
+                                        <p id="stats-this-month" class="text-2xl font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="bg-white rounded-lg shadow p-4">
+                                <div class="flex items-center">
+                                    <div class="p-2 bg-purple-100 rounded-lg">
+                                        <i class="fas fa-trophy text-purple-600"></i>
+                                    </div>
+                                    <div class="ml-4">
+                                        <p class="text-sm font-medium text-gray-600">Hanno Vinto</p>
+                                        <p id="stats-winners" class="text-2xl font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Players Table -->
+                    <div class="p-6">
+                        <div class="overflow-x-auto">
+                            <table class="min-w-full divide-y divide-gray-200">
+                                <thead class="bg-gray-50">
+                                    <tr>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            Giocatore
+                                        </th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            Campagna
+                                        </th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            Registrazione
+                                        </th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            Consensi
+                                        </th>
+                                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            Partecipazioni
+                                        </th>
+                                        <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                            Azioni
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody id="players-table-body" class="bg-white divide-y divide-gray-200">
+                                    <!-- Players will be loaded here -->
+                                </tbody>
+                            </table>
+                        </div>
+                        
+                        <!-- Loading State -->
+                        <div id="players-loading" class="text-center py-12 hidden">
+                            <i class="fas fa-spinner fa-spin text-2xl text-gray-400 mb-4"></i>
+                            <p class="text-gray-500">Caricamento nominativi...</p>
+                        </div>
+                        
+                        <!-- Empty State -->
+                        <div id="players-empty" class="text-center py-12 hidden">
+                            <i class="fas fa-user-plus text-4xl text-gray-300 mb-4"></i>
+                            <p class="text-gray-500 mb-4">Nessun nominativo trovato</p>
+                            <p class="text-sm text-gray-400">I giocatori registrati appariranno qui quando inizieranno a partecipare</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
             <!-- Analytics Section -->
             <div id="section-analytics" class="dashboard-section hidden">
                 <div class="bg-white rounded-xl shadow-sm border">
@@ -2157,6 +3917,73 @@ app.get('/dashboard', async (c) => {
                                 <input type="date" id="campaignEndDate" required class="w-full p-3 border border-gray-300 rounded-lg">
                             </div>
                         </div>
+                        
+                        <!-- 📝 SEZIONE REGISTRAZIONE GIOCATORI -->
+                        <div class="border-t pt-4 mt-6">
+                            <div class="flex items-center justify-between mb-3">
+                                <label class="flex items-center text-sm font-medium text-gray-700">
+                                    <i class="fas fa-user-plus mr-2 text-blue-500"></i>
+                                    Registrazione Giocatori
+                                </label>
+                                <div class="flex items-center">
+                                    <input type="checkbox" id="requiresRegistration" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    <label for="requiresRegistration" class="ml-2 text-sm text-gray-600">Richiedi registrazione</label>
+                                </div>
+                            </div>
+                            
+                            <!-- Opzioni registrazione (visibili solo se checkbox attiva) -->
+                            <div id="registrationOptions" class="hidden space-y-3 bg-gray-50 p-4 rounded-lg">
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        <i class="fas fa-check-square mr-1"></i>Campi Richiesti
+                                    </label>
+                                    <div class="grid grid-cols-2 gap-3">
+                                        <label class="flex items-center">
+                                            <input type="checkbox" name="registrationFields" value="email" checked disabled class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2 text-sm">📧 Email (obbligatorio)</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" name="registrationFields" value="phone" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2 text-sm">📱 Cellulare</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" name="registrationFields" value="name" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2 text-sm">👤 Nome e Cognome</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" name="registrationFields" value="birthdate" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2 text-sm">🎂 Data di Nascita</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" name="registrationFields" value="city" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2 text-sm">🏙️ Città</span>
+                                        </label>
+                                        <label class="flex items-center">
+                                            <input type="checkbox" name="registrationFields" value="postal_code" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                            <span class="ml-2 text-sm">📮 CAP</span>
+                                        </label>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-2">
+                                        <i class="fas fa-shield-alt mr-1"></i>Consenso Marketing
+                                    </label>
+                                    <label class="flex items-center">
+                                        <input type="checkbox" id="askMarketingConsent" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                        <span class="ml-2 text-sm">Richiedi consenso per invio comunicazioni commerciali</span>
+                                    </label>
+                                </div>
+                                
+                                <div>
+                                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                                        <i class="fas fa-gavel mr-1"></i>Privacy Policy URL (opzionale)
+                                    </label>
+                                    <input type="url" id="privacyPolicyUrl" placeholder="https://tuosito.com/privacy" class="w-full p-2 border border-gray-300 rounded-lg text-sm">
+                                    <p class="text-xs text-gray-500 mt-1">Se compilato, sarà mostrato un link nel form di registrazione</p>
+                                </div>
+                            </div>
+                        </div>
                         <div class="flex space-x-3 mt-6">
                             <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 px-4 rounded-lg transition-colors">
                                 Crea Campagna
@@ -2166,6 +3993,121 @@ app.get('/dashboard', async (c) => {
                             </button>
                         </div>
                     </form>
+                </div>
+            </div>
+
+            <!-- Vouchers Section -->
+            <div id="section-vouchers" class="dashboard-section hidden">
+                <div class="bg-white rounded-xl shadow-sm border">
+                    <div class="p-6 border-b border-gray-200">
+                        <div class="flex items-center justify-between">
+                            <h2 class="text-xl font-semibold text-gray-900">
+                                <i class="fas fa-ticket-alt mr-2 text-green-600"></i>Gestione Voucher
+                            </h2>
+                            <div class="flex gap-3">
+                                <button id="verify-voucher-btn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                    <i class="fas fa-search mr-2"></i>Verifica Voucher
+                                </button>
+                                <button id="refresh-vouchers-btn" class="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                                    <i class="fas fa-sync-alt mr-2"></i>Aggiorna
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-6">
+                        <!-- Voucher Stats -->
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
+                            <div class="bg-green-50 p-4 rounded-lg">
+                                <div class="flex items-center">
+                                    <div class="bg-green-100 p-2 rounded-lg">
+                                        <i class="fas fa-ticket-alt text-green-600"></i>
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm font-medium text-gray-500">Voucher Attivi</p>
+                                        <p id="active-vouchers-count" class="text-lg font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-blue-50 p-4 rounded-lg">
+                                <div class="flex items-center">
+                                    <div class="bg-blue-100 p-2 rounded-lg">
+                                        <i class="fas fa-download text-blue-600"></i>
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm font-medium text-gray-500">Download Oggi</p>
+                                        <p id="downloads-today-count" class="text-lg font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-yellow-50 p-4 rounded-lg">
+                                <div class="flex items-center">
+                                    <div class="bg-yellow-100 p-2 rounded-lg">
+                                        <i class="fas fa-check-circle text-yellow-600"></i>
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm font-medium text-gray-500">Riscattati</p>
+                                        <p id="redeemed-vouchers-count" class="text-lg font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="bg-red-50 p-4 rounded-lg">
+                                <div class="flex items-center">
+                                    <div class="bg-red-100 p-2 rounded-lg">
+                                        <i class="fas fa-clock text-red-600"></i>
+                                    </div>
+                                    <div class="ml-3">
+                                        <p class="text-sm font-medium text-gray-500">Scaduti</p>
+                                        <p id="expired-vouchers-count" class="text-lg font-bold text-gray-900">-</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Vouchers List -->
+                        <div id="vouchers-list" class="space-y-4">
+                            <div class="text-center py-8">
+                                <div class="animate-pulse">
+                                    <i class="fas fa-ticket-alt text-4xl text-gray-300 mb-4"></i>
+                                    <p class="text-gray-500">Caricamento voucher...</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Empty State -->
+                        <div id="vouchers-empty-state" class="hidden text-center py-12">
+                            <i class="fas fa-ticket-alt text-6xl text-gray-300 mb-4"></i>
+                            <h3 class="text-lg font-medium text-gray-900 mb-2">Nessun voucher trovato</h3>
+                            <p class="text-gray-500 mb-4">I voucher generati dalle tue campagne appariranno qui.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Verify Voucher Modal -->
+                <div id="verify-voucher-modal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+                    <div class="bg-white rounded-xl p-6 max-w-md w-full mx-4">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="text-lg font-semibold">Verifica Voucher</h3>
+                            <button id="close-verify-modal" class="text-gray-400 hover:text-gray-600">
+                                <i class="fas fa-times"></i>
+                            </button>
+                        </div>
+                        <form id="verify-voucher-form">
+                            <div class="mb-4">
+                                <label class="block text-sm font-medium text-gray-700 mb-2">Codice Voucher</label>
+                                <input type="text" id="verify-voucher-code" placeholder="Inserisci codice voucher" 
+                                       class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                            </div>
+                            <div class="flex gap-3">
+                                <button type="button" id="cancel-verify" class="flex-1 px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50">
+                                    Annulla
+                                </button>
+                                <button type="submit" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+                                    Verifica
+                                </button>
+                            </div>
+                        </form>
+                        <div id="verify-result" class="hidden mt-4 p-4 rounded-lg"></div>
+                    </div>
                 </div>
             </div>
         </div>
@@ -2328,41 +4270,10 @@ app.get('/dashboard', async (c) => {
                 container.innerHTML = campaignHtml;
             }
 
-            // Campaign Modal functions
-            function openCreateCampaignModal() {
-                console.log('🎯 Apertura modal creazione campagna');
-                document.getElementById('createCampaignModal').classList.remove('hidden');
-            }
-
-            function closeCreateCampaignModal() {
-                console.log('✖️ Chiusura modal creazione campagna');
-                document.getElementById('createCampaignModal').classList.add('hidden');
-                document.getElementById('createCampaignForm').reset();
-            }
+            // Campaign Modal functions - ORA DEFINITE ALL'INIZIO DELLO SCRIPT
             
             // Dashboard navigation functions
-            function showSection(sectionName) {
-                console.log('📍 Switching to section:', sectionName);
-                
-                // Hide all sections
-                const sections = ['overview', 'campaigns', 'qr-codes', 'analytics'];
-                sections.forEach(section => {
-                    const element = document.getElementById(section + '-section');
-                    if (element) {
-                        element.style.display = section === sectionName ? 'block' : 'none';
-                    }
-                });
-                
-                // Update navigation highlighting
-                const navLinks = document.querySelectorAll('.nav-link');
-                navLinks.forEach(link => {
-                    if (link.dataset.section === sectionName) {
-                        link.className = 'nav-link text-blue-600 border-b-2 border-blue-600 px-3 py-2 text-sm font-medium';
-                    } else {
-                        link.className = 'nav-link text-gray-500 hover:text-gray-700 px-3 py-2 text-sm font-medium';
-                    }
-                });
-            }
+            // showSection function - ORA DEFINITA ALL'INIZIO DELLO SCRIPT
             
             function showAlert(message) {
                 console.log('💬 Alert:', message);
@@ -2553,6 +4464,649 @@ app.get('/dashboard', async (c) => {
         </main>
 
         <script>
+            // FUNZIONI GLOBALI - Definite per prime per essere sempre disponibili
+            window.openCreateCampaignModal = function() {
+                console.log('🎯 Apertura modal creazione campagna');
+                document.getElementById('createCampaignModal').classList.remove('hidden');
+            }
+
+            window.closeCreateCampaignModal = function() {
+                console.log('✖️ Chiusura modal creazione campagna');
+                document.getElementById('createCampaignModal').classList.add('hidden');
+                document.getElementById('createCampaignForm').reset();
+            }
+
+            window.showSection = function(sectionName) {
+                console.log('📍 Switching to section:', sectionName);
+                
+                // Hide all sections
+                const sections = ['overview', 'campaigns', 'qr-codes', 'themes', 'players', 'analytics'];
+                sections.forEach(section => {
+                    const element = document.getElementById('section-' + section);
+                    if (element) {
+                        element.style.display = section === sectionName ? 'block' : 'none';
+                    }
+                });
+                
+                // Update navigation highlighting
+                const navLinks = document.querySelectorAll('.nav-link');
+                navLinks.forEach(link => {
+                    if (link.dataset.section === sectionName) {
+                        link.className = 'nav-link text-blue-600 border-b-2 border-blue-600 px-3 py-2 text-sm font-medium';
+                    } else {
+                        link.className = 'nav-link text-gray-500 hover:text-gray-700 px-3 py-2 text-sm font-medium';
+                    }
+                });
+                
+                // Load specific section data
+                if (sectionName === 'campaigns') {
+                    loadCampaigns();
+                } else if (sectionName === 'themes') {
+                    loadThemes();
+                } else if (sectionName === 'players') {
+                    loadPlayers();
+                } else if (sectionName === 'vouchers') {
+                    loadVouchers();
+                }
+            }
+
+            // Funzione per caricare e visualizzare campagne
+            window.loadCampaigns = async function() {
+                console.log('📋 Loading campaigns...');
+                try {
+                    const response = await fetch('/api/campaigns?client_id=1');
+                    const data = await response.json();
+                    
+                    console.log('🔍 API Response:', data);
+                    console.log('🔍 Campaigns data:', data.campaigns);
+                    
+                    if (data.success && data.campaigns) {
+                        console.log('🔍 First campaign structure:', data.campaigns[0]);
+                        displayCampaigns(data.campaigns);
+                    } else {
+                        console.log('No campaigns found');
+                        displayNoCampaigns();
+                    }
+                } catch (error) {
+                    console.error('Error loading campaigns:', error);
+                    displayNoCampaigns();
+                }
+            }
+
+            // Funzione per visualizzare campagne
+            function displayCampaigns(campaigns) {
+                console.log('🎯 Displaying', campaigns.length, 'campaigns');
+                console.log('🔍 Campaigns array:', campaigns);
+                
+                const campaignsContainer = document.getElementById('campaigns-list');
+                if (!campaignsContainer) return;
+                
+                if (campaigns.length === 0) {
+                    displayNoCampaigns();
+                    return;
+                }
+                
+                // Debug each campaign
+                campaigns.forEach((campaign, index) => {
+                    console.log(\`🔍 Campaign \${index}:\`, {
+                        id: campaign.id,
+                        name: campaign.name,
+                        campaign_name: campaign.campaign_name,
+                        description: campaign.description,
+                        start_date: campaign.start_date,
+                        end_date: campaign.end_date,
+                        status: campaign.status,
+                        finalName: campaign.name || campaign.campaign_name || 'MISSING NAME'
+                    });
+                });
+                
+                // Generate HTML for campaigns
+                const campaignsHTML = campaigns.map(campaign => {
+                    const startDate = new Date(campaign.start_date).toLocaleDateString('it-IT');
+                    const endDate = new Date(campaign.end_date).toLocaleDateString('it-IT');
+                    const statusColor = campaign.status === 'active' ? 'green' : campaign.status === 'completed' ? 'gray' : 'yellow';
+                    const statusText = campaign.status === 'active' ? 'Attiva' : campaign.status === 'completed' ? 'Completata' : 'In Preparazione';
+                    
+                    // FIX: Usare la struttura unificata
+                    const campaignName = campaign.campaign_name || campaign.name || 'Campagna senza nome';
+                    const campaignDescription = campaign.campaign_description || campaign.description || 'Nessuna descrizione';
+                    
+                    return \`
+                        <div class="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
+                            <div class="flex items-center justify-between">
+                                <div class="flex-1">
+                                    <h3 class="font-semibold text-lg text-gray-900">\${campaignName}</h3>
+                                    <p class="text-gray-600 text-sm mt-1">\${campaignDescription}</p>
+                                    <div class="flex items-center mt-2 space-x-4">
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-\${statusColor}-100 text-\${statusColor}-800">
+                                            \${statusText}
+                                        </span>
+                                        <span class="text-gray-500 text-sm">
+                                            <i class="fas fa-calendar mr-1"></i>
+                                            \${startDate} - \${endDate}
+                                        </span>
+                                        <span class="text-gray-500 text-sm">
+                                            <i class="fas fa-hashtag mr-1"></i>
+                                            ID: \${campaign.id}
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center space-x-2 ml-4">
+                                    <button onclick="viewCampaign(\${campaign.id})" class="text-blue-600 hover:text-blue-900 px-3 py-1 text-sm border border-blue-200 rounded hover:bg-blue-50 transition-colors">
+                                        <i class="fas fa-eye mr-1"></i>Visualizza
+                                    </button>
+                                    <button onclick="generateQRForCampaign(\${campaign.id})" class="text-green-600 hover:text-green-900 px-3 py-1 text-sm border border-green-200 rounded hover:bg-green-50 transition-colors">
+                                        <i class="fas fa-qrcode mr-1"></i>QR Code
+                                    </button>
+                                    <button onclick="editCampaign(\${campaign.id})" class="text-orange-600 hover:text-orange-900 px-3 py-1 text-sm border border-orange-200 rounded hover:bg-orange-50 transition-colors">
+                                        <i class="fas fa-edit mr-1"></i>Modifica
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    \`;
+                }).join('');
+                
+                campaignsContainer.innerHTML = campaignsHTML;
+                console.log('✅ Campaigns displayed in UI');
+            }
+
+            // Funzione per visualizzare messaggio "nessuna campagna"
+            function displayNoCampaigns() {
+                console.log('📋 No campaigns to display');
+                
+                const campaignsContainer = document.getElementById('campaigns-list');
+                if (!campaignsContainer) return;
+                
+                campaignsContainer.innerHTML = \`
+                    <div class="text-center py-12">
+                        <div class="text-gray-400 mb-4">
+                            <i class="fas fa-bullhorn text-4xl"></i>
+                        </div>
+                        <h3 class="text-lg font-medium text-gray-900 mb-2">Nessuna Campagna</h3>
+                        <p class="text-gray-600 mb-6">Crea la tua prima campagna per iniziare!</p>
+                        <button onclick="window.openCreateCampaignModal()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            <i class="fas fa-plus mr-2"></i>Crea Prima Campagna
+                        </button>
+                    </div>
+                \`;
+            }
+
+            // Funzione per creare campagna
+            window.createCampaign = async function(formData) {
+                console.log('🚀 Creating campaign:', formData.name);
+                
+                try {
+                    const response = await fetch('/api/campaigns', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify(formData)
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        console.log('✅ Campaign created successfully:', data.campaign.name);
+                        showNotification('success', data.message);
+                        window.closeCreateCampaignModal();
+                        
+                        // Reload campaigns if we're on campaigns section
+                        const currentSection = document.querySelector('.nav-link.text-blue-600');
+                        if (currentSection && currentSection.dataset.section === 'campaigns') {
+                            loadCampaigns();
+                        }
+                        
+                        return true;
+                    } else {
+                        console.error('❌ Campaign creation failed:', data.error);
+                        showNotification('error', data.error);
+                        return false;
+                    }
+                } catch (error) {
+                    console.error('❌ Error creating campaign:', error);
+                    showNotification('error', 'Errore di connessione');
+                    return false;
+                }
+            }
+
+            // Funzione per mostrare notifiche
+            function showNotification(type, message) {
+                const notification = document.getElementById('notification');
+                const notificationIcon = document.getElementById('notification-icon');
+                const notificationText = document.getElementById('notification-text');
+                
+                if (type === 'success') {
+                    notificationIcon.innerHTML = '<i class="fas fa-check-circle text-green-500"></i>';
+                } else {
+                    notificationIcon.innerHTML = '<i class="fas fa-exclamation-circle text-red-500"></i>';
+                }
+                
+                notificationText.textContent = message;
+                notification.classList.remove('hidden');
+                
+                // Auto hide after 3 seconds
+                setTimeout(() => {
+                    notification.classList.add('hidden');
+                }, 3000);
+            }
+
+            // Azioni per le campagne (funzioni globali per onclick)
+            window.viewCampaign = function(campaignId) {
+                console.log('👁️ Viewing campaign:', campaignId);
+                showNotification('info', \`Visualizzazione campagna ID: \${campaignId} (funzionalità in sviluppo)\`);
+            }
+
+            window.generateQRForCampaign = function(campaignId) {
+                console.log('🔗 Generating QR for campaign:', campaignId);
+                // Redirect to QR manager with campaign pre-selected
+                window.location.href = \`/qr-manager?campaign=\${campaignId}\`;
+            }
+
+            window.editCampaign = function(campaignId) {
+                console.log('✏️ Editing campaign:', campaignId);
+                showNotification('info', \`Modifica campagna ID: \${campaignId} (funzionalità in sviluppo)\`);
+            }
+
+            // THEME MANAGEMENT FUNCTIONS
+            // =========================
+
+            // Funzione per caricare e visualizzare temi
+            window.loadThemes = async function() {
+                console.log('🎨 Loading themes...');
+                try {
+                    const response = await fetch('/api/themes?client_id=1');
+                    const data = await response.json();
+                    
+                    console.log('🔍 Themes API Response:', data);
+                    
+                    if (data.success && data.themes) {
+                        displayThemes(data.themes);
+                    } else {
+                        console.log('No themes found');
+                        displayNoThemes();
+                    }
+                } catch (error) {
+                    console.error('Error loading themes:', error);
+                    displayNoThemes();
+                }
+            }
+
+            // Funzione per visualizzare temi
+            function displayThemes(themes) {
+                console.log('🎨 Displaying', themes.length, 'themes');
+                
+                const presetsContainer = document.getElementById('theme-presets-grid');
+                if (!presetsContainer) return;
+                
+                if (themes.length === 0) {
+                    displayNoThemes();
+                    return;
+                }
+                
+                // Separa preset e custom themes
+                const presetThemes = themes.filter(t => t.metadata.isDefault);
+                const customThemes = themes.filter(t => !t.metadata.isDefault);
+                
+                // Generate HTML for preset themes
+                const presetsHTML = presetThemes.map(theme => \`
+                    <div class="theme-card border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+                        <div class="theme-preview mb-3" style="background: linear-gradient(135deg, \${theme.colors.primary}, \${theme.colors.secondary}); height: 80px; border-radius: 8px; position: relative;">
+                            <div style="background: \${theme.colors.game.cardBackground}; width: 60%; height: 50%; position: absolute; top: 25%; left: 20%; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: white; font-size: 12px; font-weight: bold;">
+                                Gratta e Vinci
+                            </div>
+                        </div>
+                        <div class="theme-info">
+                            <h4 class="font-semibold text-gray-900">\${theme.name}</h4>
+                            <p class="text-sm text-gray-600 mt-1">\${theme.description}</p>
+                            <div class="flex items-center justify-between mt-3">
+                                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-\${theme.category === 'food' ? 'orange' : theme.category === 'retail' ? 'blue' : 'gray'}-100 text-\${theme.category === 'food' ? 'orange' : theme.category === 'retail' ? 'blue' : 'gray'}-800">
+                                    \${theme.category}
+                                </span>
+                                <div class="flex space-x-1">
+                                    <button onclick="previewTheme('\${theme.id}')" class="text-blue-600 hover:text-blue-900 px-2 py-1 text-xs border border-blue-200 rounded hover:bg-blue-50 transition-colors">
+                                        <i class="fas fa-eye mr-1"></i>Preview
+                                    </button>
+                                    <button onclick="applyTheme('\${theme.id}')" class="text-green-600 hover:text-green-900 px-2 py-1 text-xs border border-green-200 rounded hover:bg-green-50 transition-colors">
+                                        <i class="fas fa-check mr-1"></i>Applica
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                \`).join('');
+                
+                presetsContainer.innerHTML = presetsHTML;
+                
+                // Show custom themes section if any
+                if (customThemes.length > 0) {
+                    const customContainer = document.getElementById('custom-themes-grid');
+                    const customSection = document.getElementById('custom-themes-section');
+                    
+                    if (customContainer && customSection) {
+                        customSection.classList.remove('hidden');
+                        // Similar HTML generation for custom themes
+                        customContainer.innerHTML = '<!-- Custom themes coming soon -->';
+                    }
+                }
+                
+                console.log('✅ Themes displayed in UI');
+            }
+
+            // Funzione per visualizzare messaggio "nessun tema"
+            function displayNoThemes() {
+                console.log('🎨 No themes to display');
+                
+                const presetsContainer = document.getElementById('theme-presets-grid');
+                if (!presetsContainer) return;
+                
+                presetsContainer.innerHTML = \`
+                    <div class="text-center py-12 col-span-full">
+                        <div class="text-gray-400 mb-4">
+                            <i class="fas fa-palette text-4xl"></i>
+                        </div>
+                        <h3 class="text-lg font-medium text-gray-900 mb-2">Nessun Tema Disponibile</h3>
+                        <p class="text-gray-600 mb-6">Crea il tuo primo tema personalizzato!</p>
+                        <button onclick="createNewTheme()" class="bg-pink-600 hover:bg-pink-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-colors">
+                            <i class="fas fa-plus mr-2"></i>Crea Nuovo Tema
+                        </button>
+                    </div>
+                \`;
+            }
+
+            // Azioni per i temi
+            window.previewTheme = function(themeId) {
+                console.log('👁️ Previewing theme:', themeId);
+                showNotification('info', \`Preview tema \${themeId} (funzionalità in sviluppo)\`);
+            }
+
+            window.applyTheme = function(themeId) {
+                console.log('✅ Applying theme:', themeId);
+                showNotification('success', \`Tema \${themeId} applicato con successo!\`);
+            }
+
+            window.createNewTheme = function() {
+                console.log('🎨 Creating new theme');
+                showNotification('info', 'Theme Builder in sviluppo - disponibile a breve!');
+            }
+
+            // ============================
+            // 👥 PLAYERS MANAGEMENT FUNCTIONS
+            // ============================
+
+            // Funzione per caricare e visualizzare nominativi
+            window.loadPlayers = async function() {
+                console.log('👥 Loading players...');
+                
+                // Show loading state
+                showPlayersLoading(true);
+                
+                try {
+                    // Get current user data for role-based access
+                    const userData = localStorage.getItem('user_data');
+                    let userRole = 'commercial_client';
+                    let clientId = '1'; // Default client
+                    
+                    if (userData) {
+                        const user = JSON.parse(userData);
+                        userRole = user.role || 'commercial_client';
+                        clientId = user.businessId || user.id || '1';
+                    }
+                    
+                    // Build query parameters
+                    const params = new URLSearchParams({
+                        user_role: userRole,
+                        client_id: clientId
+                    });
+                    
+                    // Add filters if set
+                    const campaignFilter = document.getElementById('players-campaign-filter')?.value;
+                    const searchFilter = document.getElementById('players-search')?.value;
+                    const dateFromFilter = document.getElementById('players-date-from')?.value;
+                    const dateToFilter = document.getElementById('players-date-to')?.value;
+                    const consentFilter = document.getElementById('players-consent-filter')?.value;
+                    
+                    if (campaignFilter) params.append('campaign_id', campaignFilter);
+                    if (searchFilter) params.append('search', searchFilter);
+                    if (dateFromFilter) params.append('date_from', dateFromFilter);
+                    if (dateToFilter) params.append('date_to', dateToFilter);
+                    if (consentFilter) params.append('consent_filter', consentFilter);
+                    
+                    console.log('👥 Request params:', params.toString());
+                    
+                    const response = await fetch('/api/players?' + params.toString());
+                    const data = await response.json();
+                    
+                    console.log('👥 Players API Response:', data);
+                    
+                    if (data.success) {
+                        displayPlayers(data.players, data.stats);
+                        loadPlayersFilters(); // Load campaign filter options
+                    } else {
+                        showPlayersError(data.error || 'Errore durante il caricamento');
+                    }
+                } catch (error) {
+                    console.error('Error loading players:', error);
+                    showPlayersError('Errore di connessione');
+                } finally {
+                    showPlayersLoading(false);
+                }
+            }
+
+            // Funzione per visualizzare i nominativi
+            function displayPlayers(players, stats) {
+                console.log('👥 Displaying', players.length, 'players');
+                
+                // Update statistics
+                if (stats) {
+                    document.getElementById('stats-total-players').textContent = stats.total_players || 0;
+                    document.getElementById('stats-marketing-consent').textContent = stats.marketing_consent_count || 0;
+                    document.getElementById('stats-this-month').textContent = stats.this_month_count || 0;
+                    document.getElementById('stats-winners').textContent = stats.winners_count || 0;
+                }
+                
+                const tableBody = document.getElementById('players-table-body');
+                const emptyState = document.getElementById('players-empty');
+                
+                if (!tableBody) return;
+                
+                if (players.length === 0) {
+                    tableBody.innerHTML = '';
+                    emptyState.classList.remove('hidden');
+                    return;
+                }
+                
+                emptyState.classList.add('hidden');
+                
+                // Generate table rows
+                const playersHTML = players.map(player => {
+                    const registrationDate = new Date(player.registration_date).toLocaleDateString('it-IT');
+                    const registrationTime = new Date(player.registration_date).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                    
+                    const marketingConsentBadge = player.marketing_consent 
+                        ? '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">✓ Marketing</span>'
+                        : '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">- Marketing</span>';
+                    
+                    const gamesInfo = player.total_games_played > 0 
+                        ? \`\${player.total_games_played} giochi, \${player.total_prizes_won} premi\`
+                        : 'Nessuna partecipazione';
+                    
+                    return \`
+                        <tr class="hover:bg-gray-50">
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex items-center">
+                                    <div class="flex-shrink-0 h-10 w-10">
+                                        <div class="h-10 w-10 rounded-full bg-blue-100 flex items-center justify-center">
+                                            <span class="text-sm font-medium text-blue-800">\${player.first_name?.charAt(0) || '?'}</span>
+                                        </div>
+                                    </div>
+                                    <div class="ml-4">
+                                        <div class="text-sm font-medium text-gray-900">\${player.first_name} \${player.last_name}</div>
+                                        <div class="text-sm text-gray-500">\${player.email}</div>
+                                        \${player.phone ? \`<div class="text-xs text-gray-400">\${player.phone}</div>\` : ''}
+                                        \${player.city ? \`<div class="text-xs text-gray-400">📍 \${player.city}</div>\` : ''}
+                                    </div>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm text-gray-900">\${player.campaign_name}</div>
+                                <div class="text-sm text-gray-500">\${player.business_name}</div>
+                                <div class="text-xs text-gray-400">\${player.business_category}</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm text-gray-900">\${registrationDate}</div>
+                                <div class="text-sm text-gray-500">\${registrationTime}</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="flex flex-col space-y-1">
+                                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">✓ Privacy</span>
+                                    \${marketingConsentBadge}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                <div class="text-sm text-gray-900">\${gamesInfo}</div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                                <button onclick="viewPlayerDetails(\${player.id})" class="text-blue-600 hover:text-blue-900 mr-2">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button onclick="contactPlayer('\${player.email}')" class="text-green-600 hover:text-green-900">
+                                    <i class="fas fa-envelope"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    \`;
+                }).join('');
+                
+                tableBody.innerHTML = playersHTML;
+            }
+
+            // Funzione per caricare le opzioni del filtro campagne
+            async function loadPlayersFilters() {
+                try {
+                    const userData = localStorage.getItem('user_data');
+                    let clientId = '1';
+                    
+                    if (userData) {
+                        const user = JSON.parse(userData);
+                        clientId = user.businessId || user.id || '1';
+                    }
+                    
+                    const response = await fetch(\`/api/campaigns?client_id=\${clientId}\`);
+                    const data = await response.json();
+                    
+                    const campaignFilter = document.getElementById('players-campaign-filter');
+                    if (campaignFilter && data.success && data.campaigns) {
+                        // Keep existing "Tutte le campagne" option
+                        let optionsHTML = '<option value="">Tutte le campagne</option>';
+                        
+                        data.campaigns.forEach(campaign => {
+                            const campaignName = campaign.campaign_name || campaign.name || 'Campagna senza nome';
+                            optionsHTML += \`<option value="\${campaign.id}">\${campaignName}</option>\`;
+                        });
+                        
+                        campaignFilter.innerHTML = optionsHTML;
+                    }
+                } catch (error) {
+                    console.error('Error loading campaign filters:', error);
+                }
+            }
+
+            // Utility functions for players management
+            function showPlayersLoading(show) {
+                const loading = document.getElementById('players-loading');
+                const table = document.querySelector('#players-table-body').closest('.overflow-x-auto');
+                
+                if (loading && table) {
+                    if (show) {
+                        loading.classList.remove('hidden');
+                        table.classList.add('hidden');
+                    } else {
+                        loading.classList.add('hidden');
+                        table.classList.remove('hidden');
+                    }
+                }
+            }
+
+            function showPlayersError(message) {
+                const tableBody = document.getElementById('players-table-body');
+                if (tableBody) {
+                    tableBody.innerHTML = \`
+                        <tr>
+                            <td colspan="6" class="px-6 py-12 text-center">
+                                <i class="fas fa-exclamation-triangle text-red-500 text-2xl mb-2"></i>
+                                <p class="text-red-600">\${message}</p>
+                            </td>
+                        </tr>
+                    \`;
+                }
+            }
+
+            // Player action functions
+            window.viewPlayerDetails = function(playerId) {
+                console.log('👁️ Viewing player details:', playerId);
+                showNotification('info', \`Dettagli giocatore \${playerId} (funzionalità in sviluppo)\`);
+            }
+
+            window.contactPlayer = function(email) {
+                console.log('📧 Contacting player:', email);
+                window.location.href = \`mailto:\${email}\`;
+            }
+
+            // Export players function
+            window.exportPlayers = async function() {
+                console.log('📥 Exporting players...');
+                
+                try {
+                    const userData = localStorage.getItem('user_data');
+                    let userRole = 'commercial_client';
+                    let clientId = '1';
+                    
+                    if (userData) {
+                        const user = JSON.parse(userData);
+                        userRole = user.role || 'commercial_client';
+                        clientId = user.businessId || user.id || '1';
+                    }
+                    
+                    const params = new URLSearchParams({
+                        user_role: userRole,
+                        client_id: clientId
+                    });
+                    
+                    // Show loading button
+                    const exportBtn = document.getElementById('export-players-btn');
+                    const originalText = exportBtn.innerHTML;
+                    exportBtn.disabled = true;
+                    exportBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Esportazione...';
+                    
+                    // Create download link
+                    const link = document.createElement('a');
+                    link.href = '/api/players/export?' + params.toString();
+                    link.download = 'nominativi_' + new Date().toISOString().split('T')[0] + '.csv';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    
+                    showNotification('success', 'Export completato! File scaricato.');
+                    
+                    // Reset button
+                    setTimeout(() => {
+                        exportBtn.disabled = false;
+                        exportBtn.innerHTML = originalText;
+                    }, 2000);
+                    
+                } catch (error) {
+                    console.error('Error exporting players:', error);
+                    showNotification('error', 'Errore durante esportazione');
+                    
+                    // Reset button
+                    const exportBtn = document.getElementById('export-players-btn');
+                    exportBtn.disabled = false;
+                    exportBtn.innerHTML = '<i class="fas fa-download mr-2"></i>Esporta CSV';
+                }
+            }
+
             function showAlert(feature) {
                 if (feature === 'Nuova Campagna') {
                     window.location.href = '/campaign/wizard';
@@ -2647,7 +5201,7 @@ app.get('/dashboard', async (c) => {
                     if (btn) {
                         btn.addEventListener('click', function() {
                             console.log('🎯 Create campaign button', index, 'clicked');
-                            openCreateCampaignModal();
+                            window.openCreateCampaignModal();
                         });
                         console.log('🔧 Button', index, 'listener attached');
                     }
@@ -2656,7 +5210,7 @@ app.get('/dashboard', async (c) => {
                 if (createFirstCampaignBtn) {
                     createFirstCampaignBtn.addEventListener('click', function() {
                         console.log('🎯 Create first campaign button clicked');
-                        openCreateCampaignModal();
+                        window.openCreateCampaignModal();
                     });
                     console.log('🔧 First campaign button listener attached');
                 }
@@ -2665,16 +5219,76 @@ app.get('/dashboard', async (c) => {
                 if (closeModalBtn) {
                     closeModalBtn.addEventListener('click', function() {
                         console.log('🎯 Close modal button clicked');
-                        closeCreateCampaignModal();
+                        window.closeCreateCampaignModal();
                     });
                     console.log('🔧 Close modal listener attached');
                 }
                 if (cancelModalBtn) {
                     cancelModalBtn.addEventListener('click', function() {
                         console.log('🎯 Cancel modal button clicked');
-                        closeCreateCampaignModal();
+                        window.closeCreateCampaignModal();
                     });
                     console.log('🔧 Cancel modal listener attached');
+                }
+                
+                // 📝 Event listener per registrazione checkbox
+                const requiresRegistrationCheckbox = document.getElementById('requiresRegistration');
+                const registrationOptions = document.getElementById('registrationOptions');
+                
+                if (requiresRegistrationCheckbox && registrationOptions) {
+                    requiresRegistrationCheckbox.addEventListener('change', function() {
+                        if (this.checked) {
+                            registrationOptions.classList.remove('hidden');
+                            console.log('📝 Registration options enabled');
+                        } else {
+                            registrationOptions.classList.add('hidden');
+                            console.log('📝 Registration options disabled');
+                        }
+                    });
+                    console.log('🔧 Registration checkbox listener attached');
+                }
+                
+                // Event listener per form submission
+                const createCampaignForm = document.getElementById('createCampaignForm');
+                if (createCampaignForm) {
+                    createCampaignForm.addEventListener('submit', async function(e) {
+                        e.preventDefault();
+                        console.log('🎯 Create campaign form submitted');
+                        
+                        // Raccogli dati base campagna
+                        const formData = {
+                            name: document.getElementById('campaignName').value,
+                            description: document.getElementById('campaignDescription').value,
+                            start_date: document.getElementById('campaignStartDate').value,
+                            end_date: document.getElementById('campaignEndDate').value
+                        };
+                        
+                        // 📝 Raccogli dati registrazione
+                        const requiresRegistration = document.getElementById('requiresRegistration').checked;
+                        if (requiresRegistration) {
+                            const registrationFields = [];
+                            const fieldCheckboxes = document.querySelectorAll('input[name="registrationFields"]:checked');
+                            fieldCheckboxes.forEach(cb => registrationFields.push(cb.value));
+                            
+                            formData.requires_registration = true;
+                            formData.registration_fields = registrationFields;
+                            formData.ask_marketing_consent = document.getElementById('askMarketingConsent').checked;
+                            formData.privacy_policy_url = document.getElementById('privacyPolicyUrl').value || null;
+                            
+                            console.log('📝 Registration data:', {
+                                requires_registration: formData.requires_registration,
+                                fields: formData.registration_fields,
+                                marketing_consent: formData.ask_marketing_consent,
+                                privacy_url: formData.privacy_policy_url
+                            });
+                        } else {
+                            formData.requires_registration = false;
+                        }
+                        
+                        console.log('📝 Complete form data:', formData);
+                        await window.createCampaign(formData);
+                    });
+                    console.log('🔧 Form submit listener attached');
                 }
                 
                 // Event listeners per navigation (section switching)
@@ -2685,7 +5299,7 @@ app.get('/dashboard', async (c) => {
                         e.preventDefault();
                         const section = this.dataset.section;
                         console.log('🎯 Section link', index, 'clicked:', section);
-                        showSection(section);
+                        window.showSection(section);
                     });
                 });
                 
@@ -2696,7 +5310,7 @@ app.get('/dashboard', async (c) => {
                     btn.addEventListener('click', function() {
                         const section = this.dataset.section;
                         console.log('🎯 View all button', index, 'clicked:', section);
-                        showSection(section);
+                        window.showSection(section);
                     });
                 });
                 
@@ -2708,13 +5322,370 @@ app.get('/dashboard', async (c) => {
                         const action = this.dataset.action;
                         console.log('🎯 Quick action button', index, 'clicked:', action);
                         if (action === 'Nuova Campagna') {
-                            openCreateCampaignModal();
+                            window.openCreateCampaignModal();
                         } else {
                             showAlert(action);
                         }
                     });
                 });
                 
+                // Event listener per theme creation button
+                const createThemeBtn = document.getElementById('create-theme-btn');
+                if (createThemeBtn) {
+                    createThemeBtn.addEventListener('click', function() {
+                        console.log('🎨 Create theme button clicked');
+                        window.createNewTheme();
+                    });
+                    console.log('🔧 Create theme listener attached');
+                }
+                
+                // 👥 Event listeners per sezione nominativi
+                const exportPlayersBtn = document.getElementById('export-players-btn');
+                if (exportPlayersBtn) {
+                    exportPlayersBtn.addEventListener('click', function() {
+                        console.log('📥 Export players button clicked');
+                        window.exportPlayers();
+                    });
+                    console.log('🔧 Export players listener attached');
+                }
+                
+                // Filtri per nominativi con debounce
+                const playersSearch = document.getElementById('players-search');
+                const playersCampaignFilter = document.getElementById('players-campaign-filter');
+                const playersDateFrom = document.getElementById('players-date-from');
+                const playersDateTo = document.getElementById('players-date-to');
+                const playersConsentFilter = document.getElementById('players-consent-filter');
+                
+                let playersFilterTimeout;
+                function debouncedPlayersReload() {
+                    clearTimeout(playersFilterTimeout);
+                    playersFilterTimeout = setTimeout(() => {
+                        if (document.getElementById('section-players').style.display !== 'none') {
+                            window.loadPlayers();
+                        }
+                    }, 500);
+                }
+                
+                if (playersSearch) {
+                    playersSearch.addEventListener('input', debouncedPlayersReload);
+                }
+                if (playersCampaignFilter) {
+                    playersCampaignFilter.addEventListener('change', debouncedPlayersReload);
+                }
+                if (playersDateFrom) {
+                    playersDateFrom.addEventListener('change', debouncedPlayersReload);
+                }
+                if (playersDateTo) {
+                    playersDateTo.addEventListener('change', debouncedPlayersReload);
+                }
+                if (playersConsentFilter) {
+                    playersConsentFilter.addEventListener('change', debouncedPlayersReload);
+                }
+                
+                console.log('🔧 Players filters listeners attached');
+
+            // ============================
+            // 🎫 VOUCHERS MANAGEMENT FUNCTIONS
+            // ============================
+
+            // Funzione per caricare e visualizzare voucher
+            window.loadVouchers = async function() {
+                console.log('🎫 Loading vouchers...');
+                
+                // Show loading state
+                const vouchersLoading = document.getElementById('vouchers-loading');
+                const vouchersContent = document.getElementById('vouchers-content');
+                if (vouchersLoading) vouchersLoading.classList.remove('hidden');
+                if (vouchersContent) vouchersContent.classList.add('hidden');
+                
+                try {
+                    const response = await fetch('/api/vouchers?client_id=1');
+                    const data = await response.json();
+                    
+                    console.log('🎫 Vouchers API Response:', data);
+                    
+                    if (data.success) {
+                        displayVouchers(data.vouchers, data.stats);
+                    } else {
+                        showVouchersError(data.error || 'Errore durante il caricamento');
+                    }
+                } catch (error) {
+                    console.error('Error loading vouchers:', error);
+                    showVouchersError('Errore di connessione');
+                } finally {
+                    if (vouchersLoading) vouchersLoading.classList.add('hidden');
+                    if (vouchersContent) vouchersContent.classList.remove('hidden');
+                }
+            }
+
+            // Funzione per visualizzare i voucher
+            function displayVouchers(vouchers, stats) {
+                console.log('🎫 Displaying', vouchers.length, 'vouchers');
+                
+                // Update statistics
+                if (stats) {
+                    document.getElementById('vouchers-total').textContent = stats.total_vouchers || 0;
+                    document.getElementById('vouchers-active').textContent = stats.active_vouchers || 0;
+                    document.getElementById('vouchers-redeemed').textContent = stats.redeemed_vouchers || 0;
+                    document.getElementById('vouchers-downloads').textContent = stats.total_downloads || 0;
+                }
+                
+                const vouchersList = document.getElementById('vouchers-list');
+                if (!vouchersList) return;
+                
+                if (vouchers.length === 0) {
+                    vouchersList.innerHTML = '<div class="text-center py-12">' +
+                        '<i class="fas fa-ticket-alt text-4xl text-gray-300 mb-4"></i>' +
+                        '<p class="text-gray-500 mb-4">Nessun voucher generato</p>' +
+                        '<p class="text-sm text-gray-400">I voucher appariranno qui quando i giocatori vinceranno dei premi</p>' +
+                        '</div>';
+                    return;
+                }
+                
+                // Generate vouchers HTML
+                const vouchersHTML = vouchers.map(voucher => {
+                    const createdDate = new Date(voucher.created_at).toLocaleDateString('it-IT');
+                    const createdTime = new Date(voucher.created_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+                    const expiryDate = new Date(voucher.expires_at).toLocaleDateString('it-IT');
+                    
+                    let statusBadge, statusColor;
+                    switch (voucher.status) {
+                        case 'active':
+                            statusBadge = '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 text-green-800">✓ Attivo</span>';
+                            statusColor = 'green';
+                            break;
+                        case 'redeemed':
+                            statusBadge = '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 text-blue-800">✓ Utilizzato</span>';
+                            statusColor = 'blue';
+                            break;
+                        case 'expired':
+                            statusBadge = '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-red-100 text-red-800">✗ Scaduto</span>';
+                            statusColor = 'red';
+                            break;
+                        default:
+                            statusBadge = '<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-gray-100 text-gray-800">? Sconosciuto</span>';
+                            statusColor = 'gray';
+                    }
+                    
+                    return '<div class="border-l-4 border-' + statusColor + '-400 bg-white p-4 rounded-r-lg shadow-sm hover:shadow-md transition-shadow">' +
+                        '<div class="flex items-center justify-between">' +
+                        '<div class="flex-1">' +
+                        '<div class="flex items-center space-x-3">' +
+                        '<code class="bg-gray-100 px-2 py-1 rounded text-sm font-mono">' + voucher.voucher_code + '</code>' +
+                        statusBadge +
+                        '</div>' +
+                        '<p class="text-sm text-gray-600 mt-1">' +
+                        '<strong>Campagna:</strong> ' + (voucher.campaign_name || 'N/A') + ' • ' +
+                        '<strong>Premio:</strong> ' + (voucher.prize_name || 'Premio generico') +
+                        '</p>' +
+                        '<p class="text-xs text-gray-500 mt-1">' +
+                        'Creato: ' + createdDate + ' ' + createdTime + ' • Scade: ' + expiryDate +
+                        '</p>' +
+                        (voucher.player_name ? '<p class="text-xs text-gray-500">Giocatore: ' + voucher.player_name + ' (' + (voucher.player_email || 'N/A') + ')</p>' : '') +
+                        '</div>' +
+                        '<div class="flex items-center space-x-2 ml-4">' +
+                        '<button onclick="downloadVoucher(\'' + voucher.voucher_code + '\')" class="text-blue-600 hover:text-blue-900 px-3 py-1 text-sm border border-blue-200 rounded hover:bg-blue-50 transition-colors">' +
+                        '<i class="fas fa-download mr-1"></i>Download' +
+                        '</button>' +
+                        '<button onclick="verifyVoucher(\'' + voucher.voucher_code + '\')" class="text-green-600 hover:text-green-900 px-3 py-1 text-sm border border-green-200 rounded hover:bg-green-50 transition-colors">' +
+                        '<i class="fas fa-check mr-1"></i>Verifica' +
+                        '</button>' +
+                        '</div>' +
+                        '</div>' +
+                        '</div>';
+                }).join('');
+                
+                vouchersList.innerHTML = vouchersHTML;
+                console.log('✅ Vouchers displayed in UI');
+            }
+
+            // Funzione per mostrare errori voucher
+            function showVouchersError(message) {
+                const vouchersList = document.getElementById('vouchers-list');
+                if (vouchersList) {
+                    vouchersList.innerHTML = '<div class="text-center py-12">' +
+                        '<i class="fas fa-exclamation-triangle text-4xl text-red-300 mb-4"></i>' +
+                        '<p class="text-red-500 mb-4">' + message + '</p>' +
+                        '<button onclick="window.loadVouchers()" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm">' +
+                        '<i class="fas fa-retry mr-2"></i>Riprova' +
+                        '</button>' +
+                        '</div>';
+                }
+            }
+
+            // Funzione per scaricare voucher PDF
+            window.downloadVoucher = async function(voucherCode) {
+                console.log('📄 Downloading voucher:', voucherCode);
+                
+                try {
+                    const response = await fetch('/api/voucher/' + voucherCode + '/pdf');
+                    
+                    if (!response.ok) {
+                        throw new Error('Errore download');
+                    }
+                    
+                    const blob = await response.blob();
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.style.display = 'none';
+                    a.href = url;
+                    a.download = 'voucher_' + voucherCode + '.pdf';
+                    document.body.appendChild(a);
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                    document.body.removeChild(a);
+                    
+                    showNotification('✅ Voucher scaricato con successo!', 'success');
+                    
+                } catch (error) {
+                    console.error('Download error:', error);
+                    showNotification('❌ Errore nel download del voucher', 'error');
+                }
+            }
+
+            // Funzione per verificare voucher
+            window.verifyVoucher = function(voucherCode) {
+                const modal = document.getElementById('verifyVoucherModal');
+                const codeInput = document.getElementById('verify-voucher-code');
+                
+                if (modal && codeInput) {
+                    codeInput.value = voucherCode;
+                    modal.classList.remove('hidden');
+                    performVoucherVerification(voucherCode);
+                }
+            }
+
+            // Funzione per eseguire verifica voucher
+            window.performVoucherVerification = async function(voucherCode) {
+                const resultDiv = document.getElementById('verification-result');
+                if (!resultDiv) return;
+                
+                resultDiv.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Verifica in corso...';
+                
+                try {
+                    const response = await fetch('/api/voucher/verify', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ voucher_code: voucherCode })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success && data.voucher) {
+                        const voucher = data.voucher;
+                        const expiryDate = new Date(voucher.expires_at).toLocaleDateString('it-IT');
+                        
+                        resultDiv.innerHTML = '<div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded">' +
+                            '<div class="flex">' +
+                            '<i class="fas fa-check-circle text-green-500 mr-3 mt-1"></i>' +
+                            '<div>' +
+                            '<strong>Voucher Valido</strong>' +
+                            '<p class="text-sm mt-1">' +
+                            '<strong>Codice:</strong> ' + voucher.voucher_code + '<br>' +
+                            '<strong>Premio:</strong> ' + voucher.prize_name + '<br>' +
+                            '<strong>Scadenza:</strong> ' + expiryDate + '<br>' +
+                            '<strong>Stato:</strong> ' + voucher.status +
+                            '</p>' +
+                            (voucher.status === 'active' ? '<button onclick="redeemVoucher(\'' + voucher.voucher_code + '\')" class="mt-2 bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded text-sm">' +
+                            '<i class="fas fa-check mr-1"></i>Utilizza Voucher</button>' : '') +
+                            '</div>' +
+                            '</div>' +
+                            '</div>';
+                    } else {
+                        resultDiv.innerHTML = '<div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">' +
+                            '<div class="flex">' +
+                            '<i class="fas fa-times-circle text-red-500 mr-3 mt-1"></i>' +
+                            '<div>' +
+                            '<strong>Voucher Non Valido</strong>' +
+                            '<p class="text-sm mt-1">' + (data.error || 'Voucher scaduto, già utilizzato o inesistente') + '</p>' +
+                            '</div>' +
+                            '</div>' +
+                            '</div>';
+                    }
+                } catch (error) {
+                    console.error('Verification error:', error);
+                    resultDiv.innerHTML = '<div class="bg-yellow-100 border border-yellow-400 text-yellow-700 px-4 py-3 rounded">' +
+                        '<div class="flex">' +
+                        '<i class="fas fa-exclamation-triangle text-yellow-500 mr-3 mt-1"></i>' +
+                        '<div>' +
+                        '<strong>Errore di Connessione</strong>' +
+                        '<p class="text-sm mt-1">Impossibile verificare il voucher</p>' +
+                        '</div>' +
+                        '</div>' +
+                        '</div>';
+                }
+            }
+
+            // Funzione per utilizzare voucher
+            window.redeemVoucher = async function(voucherCode) {
+                if (!confirm('Sei sicuro di voler utilizzare questo voucher? Questa azione non può essere annullata.')) {
+                    return;
+                }
+                
+                try {
+                    const response = await fetch('/api/voucher/redeem', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ voucher_code: voucherCode })
+                    });
+                    
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        showNotification('✅ Voucher utilizzato con successo!', 'success');
+                        
+                        // Chiudi modal e ricarica voucher
+                        const modal = document.getElementById('verifyVoucherModal');
+                        if (modal) modal.classList.add('hidden');
+                        
+                        // Ricarica la lista voucher
+                        if (document.getElementById('section-vouchers').style.display !== 'none') {
+                            window.loadVouchers();
+                        }
+                    } else {
+                        showNotification('❌ Errore: ' + (data.error || 'Impossibile utilizzare il voucher'), 'error');
+                    }
+                } catch (error) {
+                    console.error('Redeem error:', error);
+                    showNotification('❌ Errore di connessione durante l\'utilizzo del voucher', 'error');
+                }
+            }
+
+                // Event listeners per voucher management
+                const refreshVouchersBtn = document.getElementById('refresh-vouchers-btn');
+                const verifyVoucherBtn = document.getElementById('verify-voucher-btn');
+                const closeVerifyModalBtn = document.getElementById('close-verify-modal-btn');
+                
+                if (refreshVouchersBtn) {
+                    refreshVouchersBtn.addEventListener('click', function() {
+                        console.log('🔄 Refresh vouchers button clicked');
+                        window.loadVouchers();
+                    });
+                    console.log('🔧 Refresh vouchers listener attached');
+                }
+                
+                if (verifyVoucherBtn) {
+                    verifyVoucherBtn.addEventListener('click', function() {
+                        const voucherCode = document.getElementById('verify-voucher-code').value.trim();
+                        if (voucherCode) {
+                            window.performVoucherVerification(voucherCode);
+                        } else {
+                            showNotification('❌ Inserisci un codice voucher valido', 'error');
+                        }
+                    });
+                    console.log('🔧 Verify voucher listener attached');
+                }
+                
+                if (closeVerifyModalBtn) {
+                    closeVerifyModalBtn.addEventListener('click', function() {
+                        const modal = document.getElementById('verifyVoucherModal');
+                        if (modal) modal.classList.add('hidden');
+                    });
+                    console.log('🔧 Close verify modal listener attached');
+                }
+                
+                console.log('🔧 Vouchers management listeners attached');
+
                 // Event listeners per other buttons
                 const notificationsBtn = document.getElementById('notifications-btn');
                 const logoutBtn = document.getElementById('logout-btn');
@@ -2758,6 +5729,177 @@ app.get('/dashboard', async (c) => {
  * GET /play/:slug - Game Engine Landing Page
  * Consumatori finali giocano al gratta e vinci
  */
+// Gioco funzionante semplificato per test voucher system
+app.get('/test-game', async (c) => {
+  return c.html(`
+    <!DOCTYPE html>
+    <html lang="it">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>🎮 Test Voucher System</title>
+        <script src="https://cdn.tailwindcss.com"></script>
+    </head>
+    <body class="bg-gradient-to-br from-orange-500 to-red-500 min-h-screen flex items-center justify-center">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl shadow-2xl p-8 text-center max-w-md w-full">
+            <div class="mb-6">
+                <div class="text-4xl mb-2">🍕</div>
+                <h2 class="text-2xl font-bold text-white mb-2">Pizzeria Mario</h2>
+                <p class="text-white/80">Test Sistema Voucher</p>
+            </div>
+
+            <div class="bg-gray-300 w-64 h-40 mx-auto rounded-lg mb-6 flex items-center justify-center text-gray-600 font-bold" id="scratchCard">
+                Gratta qui!
+            </div>
+            
+            <button id="playBtn" class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded transition-colors mb-4">
+                🎯 Inizia a Grattare!
+            </button>
+            
+            <div id="gameResult" class="hidden bg-white/20 rounded-lg p-4 text-white">
+                <div id="resultMessage"></div>
+                <div id="voucherSection" class="hidden mt-4">
+                    <button id="downloadBtn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+                        📄 Scarica Buono PDF
+                    </button>
+                </div>
+            </div>
+            
+            <button id="newGameBtn" class="hidden w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded mt-4">
+                🔄 Nuovo Gioco
+            </button>
+        </div>
+
+        <script>
+            console.log('🚀 Test Voucher System loaded');
+            let gameResult = null;
+            let hasPlayed = false;
+            
+            document.addEventListener('DOMContentLoaded', function() {
+                console.log('📋 DOM ready - Initializing game');
+                
+                const playBtn = document.getElementById('playBtn');
+                const newGameBtn = document.getElementById('newGameBtn');
+                const resultDiv = document.getElementById('gameResult');
+                const resultMessage = document.getElementById('resultMessage');
+                const voucherSection = document.getElementById('voucherSection');
+                const downloadBtn = document.getElementById('downloadBtn');
+                const scratchCard = document.getElementById('scratchCard');
+                
+                console.log('Elements found:', {
+                    playBtn: !!playBtn,
+                    newGameBtn: !!newGameBtn,
+                    resultDiv: !!resultDiv
+                });
+                
+                if (playBtn) {
+                    playBtn.addEventListener('click', async function() {
+                        console.log('🎯 Play button clicked!');
+                        
+                        if (hasPlayed) {
+                            alert('Hai già giocato! Solo una partita per campagna.');
+                            return;
+                        }
+                        
+                        playBtn.disabled = true;
+                        playBtn.textContent = 'Giocando...';
+                        scratchCard.style.backgroundColor = '#10B981';
+                        scratchCard.textContent = 'Grattando...';
+                        
+                        // Simula gioco
+                        setTimeout(async () => {
+                            try {
+                                // Test API game session
+                                const response = await fetch('/api/game/session', {
+                                    method: 'POST',
+                                    headers: { 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({
+                                        campaign_id: 1,
+                                        player_id: null,
+                                        player_fingerprint: 'test-' + Date.now(),
+                                        won: Math.random() < 0.4, // 40% chance to win
+                                        prize_id: 1
+                                    })
+                                });
+                                
+                                const result = await response.json();
+                                console.log('🎮 Game result:', result);
+                                
+                                gameResult = result.session;
+                                hasPlayed = true;
+                                
+                                if (gameResult.won) {
+                                    scratchCard.style.backgroundColor = '#10B981';
+                                    scratchCard.innerHTML = '🎉<br>HAI VINTO!';
+                                    resultMessage.innerHTML = '🎉 <strong>Congratulazioni!</strong><br>Hai vinto un premio!<br><small>Codice: ' + gameResult.voucher.code + '</small>';
+                                    voucherSection.classList.remove('hidden');
+                                } else {
+                                    scratchCard.style.backgroundColor = '#EF4444';
+                                    scratchCard.innerHTML = '😔<br>Riprova!';
+                                    resultMessage.innerHTML = '😔 <strong>Non hai vinto questa volta</strong><br>Riprova la prossima volta!';
+                                }
+                                
+                                resultDiv.classList.remove('hidden');
+                                newGameBtn.classList.remove('hidden');
+                                
+                            } catch (error) {
+                                console.error('Game error:', error);
+                                alert('Errore durante il gioco');
+                            }
+                        }, 2000);
+                    });
+                }
+                
+                if (downloadBtn) {
+                    downloadBtn.addEventListener('click', async function() {
+                        if (!gameResult?.voucher?.code) {
+                            alert('Nessun voucher disponibile');
+                            return;
+                        }
+                        
+                        console.log('📄 Downloading voucher:', gameResult.voucher.code);
+                        
+                        try {
+                            const response = await fetch('/api/voucher/' + gameResult.voucher.code + '/pdf');
+                            
+                            if (!response.ok) {
+                                throw new Error('Errore download');
+                            }
+                            
+                            const blob = await response.blob();
+                            const url = window.URL.createObjectURL(blob);
+                            const a = document.createElement('a');
+                            a.style.display = 'none';
+                            a.href = url;
+                            a.download = 'voucher_' + gameResult.voucher.code + '.pdf';
+                            document.body.appendChild(a);
+                            a.click();
+                            window.URL.revokeObjectURL(url);
+                            document.body.removeChild(a);
+                            
+                            console.log('✅ Voucher downloaded successfully');
+                            
+                        } catch (error) {
+                            console.error('Download error:', error);
+                            alert('Errore nel download del voucher');
+                        }
+                    });
+                }
+                
+                if (newGameBtn) {
+                    newGameBtn.addEventListener('click', function() {
+                        alert('🚫 Solo una partita per campagna è permessa!');
+                    });
+                }
+                
+                console.log('✅ Game initialized successfully');
+            });
+        </script>
+    </body>
+    </html>
+  `);
+});
+
 app.get('/play/:slug', async (c) => {
   try {
     const slug = c.req.param('slug');
@@ -2794,7 +5936,20 @@ app.get('/play/:slug', async (c) => {
     if (!campaign) {
       const { MOCK_CAMPAIGNS, MOCK_COMMERCIAL_CLIENTS } = await import('./utils/mock-data');
       
-      campaign = MOCK_CAMPAIGNS.find(c => c.landing_page_slug === slug);
+      // Find campaign by matching generated slug
+      campaign = MOCK_CAMPAIGNS.find(c => {
+        let mockSlug = c.campaign_name.toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/(^-|-$)/g, '');
+        
+        // Special handling for main demo campaign
+        if (c.id === 1 && c.campaign_name === 'Promo Pizza Settembre') {
+          mockSlug = 'mario-pizza-promo';
+        }
+        
+        return mockSlug === slug;
+      });
+      
       if (campaign) {
         client = MOCK_COMMERCIAL_CLIENTS.find(cl => cl.id === campaign.client_id);
         if (client) {
@@ -2835,6 +5990,84 @@ app.get('/play/:slug', async (c) => {
       `);
     }
     
+    // Load theme for the campaign
+    let gameTheme = null;
+    try {
+      const themeId = (campaign && campaign.theme_id) || 'food-warm'; // Default theme
+      const { THEME_PRESETS, ThemeManager } = await import('./utils/theme-system');
+      
+      gameTheme = THEME_PRESETS.find(t => t.id === themeId);
+      if (!gameTheme) {
+        console.log('Theme not found, using default');
+        gameTheme = THEME_PRESETS[0]; // First theme as fallback
+      }
+      
+      console.log('🎨 Using theme:', gameTheme.name, 'for campaign:', campaign ? campaign.campaign_name : 'unknown');
+    } catch (error) {
+      console.error('Error loading theme:', error);
+      // Use basic theme fallback
+      gameTheme = {
+        id: 'default',
+        name: 'Default Theme',
+        colors: {
+          primary: (campaign && campaign.primary_color) || '#1E40AF',
+          secondary: (campaign && campaign.secondary_color) || '#FBD38D',
+          accent: '#10B981',
+          game: {
+            scratchSurface: '#C0C0C0',
+            cardBackground: (campaign && campaign.primary_color) || '#FF6B35',
+            winHighlight: '#10B981',
+            loseColor: '#EF4444'
+          }
+        },
+        gradients: {
+          background: [(campaign && campaign.primary_color) || '#1E40AF', (campaign && campaign.secondary_color) || '#FBD38D'],
+          card: ['#FFD700', '#FFA500'],
+          button: ['#1E40AF', '#FBD38D']
+        },
+        typography: {
+          fontFamily: {
+            body: '"Inter", sans-serif',
+            heading: '"Poppins", sans-serif'
+          }
+        },
+        effects: {
+          borderRadius: {
+            lg: '16px'
+          },
+          shadows: {
+            lg: '0 10px 15px -3px rgba(0, 0, 0, 0.1)',
+            xl: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
+          },
+          animations: {
+            duration: {
+              fast: '0.15s',
+              normal: '0.3s'
+            },
+            easing: {
+              ease: 'ease',
+              easeOut: 'ease-out'
+            }
+          }
+        },
+        game: {
+          cardSize: {
+            width: 300,
+            height: 200
+          },
+          scratchBrushSize: 15,
+          scratchThreshold: 30
+        },
+        assets: {
+          icons: {
+            win: '🎉',
+            lose: '😔',
+            scratch: '👆'
+          }
+        }
+      };
+    }
+    
     return c.html(`
 <!DOCTYPE html>
 <html lang="it">
@@ -2845,22 +6078,36 @@ app.get('/play/:slug', async (c) => {
     <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
     <style>
-        body { 
-            background: linear-gradient(135deg, ${campaign.primary_color || '#1E40AF'}, ${campaign.secondary_color || '#FBD38D'});
+        /* DYNAMIC THEME CSS - Generated from theme system */
+        :root {
+            --theme-primary: ${gameTheme.colors.primary || '#1E40AF'};
+            --theme-secondary: ${gameTheme.colors.secondary || '#FBD38D'};
+            --theme-accent: ${gameTheme.colors.accent || gameTheme.colors.primary || '#10B981'};
+            --theme-card-bg: ${gameTheme.colors.game?.cardBackground || gameTheme.colors.primary || '#FF6B35'};
+            --theme-scratch-surface: ${gameTheme.colors.game?.scratchSurface || '#C0C0C0'};
+            --theme-win-color: ${gameTheme.colors.game?.winHighlight || '#10B981'};
+            --theme-lose-color: ${gameTheme.colors.game?.loseColor || '#EF4444'};
         }
+        
+        body { 
+            background: linear-gradient(135deg, ${(gameTheme.gradients?.background || ['#FF6B35', '#F7931E']).join(', ')});
+            font-family: ${gameTheme.typography?.fontFamily?.body ? JSON.stringify(gameTheme.typography.fontFamily.body) : '"Inter", sans-serif'};
+        }
+        
         .scratch-card {
-            width: 300px;
-            height: 200px;
+            width: ${gameTheme.game?.cardSize?.width || 300}px;
+            height: ${gameTheme.game?.cardSize?.height || 200}px;
             position: relative;
-            border-radius: 16px;
-            background: linear-gradient(45deg, #FFD700, #FFA500);
+            border-radius: ${gameTheme.effects?.borderRadius?.lg || '0.75rem'};
+            background: linear-gradient(45deg, ${(gameTheme.gradients?.card || ['#FFD23F', '#FF6B35']).join(', ')});
             cursor: crosshair;
+            box-shadow: ${gameTheme.effects?.shadows?.lg || '0 10px 15px -3px rgba(0, 0, 0, 0.1)'};
         }
         .scratch-surface {
             width: 100%;
             height: 100%;
-            background: #C0C0C0;
-            border-radius: 16px;
+            background: var(--theme-scratch-surface);
+            border-radius: ${gameTheme.effects?.borderRadius?.lg || '16px'};
             display: flex;
             align-items: center;
             justify-content: center;
@@ -2872,15 +6119,16 @@ app.get('/play/:slug', async (c) => {
             left: 0;
             width: 100%;
             height: 100%;
-            border-radius: 16px;
+            border-radius: ${gameTheme.effects?.borderRadius?.lg || '16px'};
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            font-size: 18px;
-            font-weight: bold;
-            color: #1F2937;
+            font-size: ${gameTheme.typography?.fontSizes?.lg || '18px'};
+            font-weight: ${gameTheme.typography?.fontWeights?.bold || 'bold'};
+            color: ${gameTheme.colors.text?.inverse || '#FFFFFF'};
             z-index: 1;
+            font-family: ${gameTheme.typography?.fontFamily?.heading || '"Poppins", sans-serif'};
         }
         .scratch-overlay {
             position: absolute;
@@ -2888,10 +6136,52 @@ app.get('/play/:slug', async (c) => {
             left: 0;
             width: 100%;
             height: 100%;
-            background: #C0C0C0;
-            border-radius: 16px;
+            background: var(--theme-scratch-surface);
+            border-radius: ${gameTheme.effects?.borderRadius?.lg || '16px'};
             z-index: 2;
-            transition: opacity 0.3s ease;
+            transition: opacity ${gameTheme.effects?.animations?.duration?.normal || '0.3s'} ${gameTheme.effects?.animations?.easing?.ease || 'ease'};
+        }
+        
+        /* Themed buttons */
+        .theme-button {
+            background: linear-gradient(to right, ${gameTheme.gradients.button?.join(', ') || gameTheme.colors.primary + ', ' + gameTheme.colors.secondary});
+            border-radius: ${gameTheme.effects?.borderRadius?.lg || '8px'};
+            transition: all ${gameTheme.effects?.animations?.duration?.fast || '0.15s'} ${gameTheme.effects?.animations?.easing?.easeOut || 'ease-out'};
+            font-family: ${gameTheme.typography?.fontFamily?.heading || '"Poppins", sans-serif'};
+        }
+        
+        .theme-button:hover {
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: ${gameTheme.effects?.shadows?.xl || '0 20px 25px -5px rgba(0, 0, 0, 0.1)'};
+        }
+        
+        /* 🎆 ENHANCED ANIMATIONS 🎆 */
+        .scratch-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        
+        .theme-button {
+            transition: all 0.15s ease-out;
+        }
+        
+        @keyframes pulse-glow {
+            0%, 100% { 
+                box-shadow: 0 0 5px rgba(255, 215, 0, 0.3); 
+            }
+            50% { 
+                box-shadow: 0 0 20px rgba(255, 215, 0, 0.6), 0 0 30px rgba(255, 215, 0, 0.3); 
+            }
+        }
+        
+        .scratch-card:hover {
+            animation: pulse-glow 2s infinite;
+        }
+        
+        /* 📱 Mobile optimizations */
+        @media (max-width: 768px) {
+            .scratch-card {
+                animation: none !important; /* Disable expensive animations on mobile */
+            }
         }
     </style>
 </head>
@@ -2909,8 +6199,122 @@ app.get('/play/:slug', async (c) => {
         </div>
     </header>
 
+    <!-- 📝 REGISTRATION FORM (condizionale) -->
+    ${(campaign.requires_registration) ? `
+    <div id="registrationSection" class="flex-1 flex items-center justify-center p-4">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl shadow-2xl p-8 max-w-md w-full">
+            <div class="text-center mb-6">
+                <div class="text-4xl mb-3">📝</div>
+                <h2 class="text-2xl font-bold text-white mb-2">Registrazione</h2>
+                <p class="text-white/80 text-sm">Compila i tuoi dati per partecipare al gratta e vinci!</p>
+            </div>
+            
+            <form id="playerRegistrationForm" class="space-y-4">
+                ${campaign.registration_fields?.includes('email') || true ? `
+                <div>
+                    <label class="block text-white text-sm font-medium mb-2">
+                        <i class="fas fa-envelope mr-2"></i>Email *
+                    </label>
+                    <input type="email" id="playerEmail" required 
+                           class="w-full p-3 rounded-lg bg-white/90 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-yellow-500 focus:outline-none"
+                           placeholder="mario@esempio.com">
+                </div>` : ''}
+                
+                ${campaign.registration_fields?.includes('name') ? `
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-white text-sm font-medium mb-2">
+                            <i class="fas fa-user mr-2"></i>Nome *
+                        </label>
+                        <input type="text" id="playerFirstName" required 
+                               class="w-full p-3 rounded-lg bg-white/90 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-yellow-500 focus:outline-none"
+                               placeholder="Mario">
+                    </div>
+                    <div>
+                        <label class="block text-white text-sm font-medium mb-2">Cognome *</label>
+                        <input type="text" id="playerLastName" required 
+                               class="w-full p-3 rounded-lg bg-white/90 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-yellow-500 focus:outline-none"
+                               placeholder="Rossi">
+                    </div>
+                </div>` : ''}
+                
+                ${campaign.registration_fields?.includes('phone') ? `
+                <div>
+                    <label class="block text-white text-sm font-medium mb-2">
+                        <i class="fas fa-mobile-alt mr-2"></i>Cellulare *
+                    </label>
+                    <input type="tel" id="playerPhone" required 
+                           class="w-full p-3 rounded-lg bg-white/90 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-yellow-500 focus:outline-none"
+                           placeholder="+39 333 123 4567">
+                </div>` : ''}
+                
+                ${campaign.registration_fields?.includes('birthdate') ? `
+                <div>
+                    <label class="block text-white text-sm font-medium mb-2">
+                        <i class="fas fa-birthday-cake mr-2"></i>Data di Nascita
+                    </label>
+                    <input type="date" id="playerBirthdate" 
+                           class="w-full p-3 rounded-lg bg-white/90 text-gray-900 focus:ring-2 focus:ring-yellow-500 focus:outline-none">
+                </div>` : ''}
+                
+                ${campaign.registration_fields?.includes('city') || campaign.registration_fields?.includes('postal_code') ? `
+                <div class="grid grid-cols-2 gap-3">
+                    ${campaign.registration_fields?.includes('city') ? `
+                    <div>
+                        <label class="block text-white text-sm font-medium mb-2">
+                            <i class="fas fa-city mr-2"></i>Città
+                        </label>
+                        <input type="text" id="playerCity" 
+                               class="w-full p-3 rounded-lg bg-white/90 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-yellow-500 focus:outline-none"
+                               placeholder="Milano">
+                    </div>` : ''}
+                    
+                    ${campaign.registration_fields?.includes('postal_code') ? `
+                    <div>
+                        <label class="block text-white text-sm font-medium mb-2">
+                            <i class="fas fa-map-marker-alt mr-2"></i>CAP
+                        </label>
+                        <input type="text" id="playerPostalCode" 
+                               class="w-full p-3 rounded-lg bg-white/90 text-gray-900 placeholder-gray-500 focus:ring-2 focus:ring-yellow-500 focus:outline-none"
+                               placeholder="20100">
+                    </div>` : ''}
+                </div>` : ''}
+                
+                <!-- Privacy Consents -->
+                <div class="border-t border-white/20 pt-4 mt-6">
+                    <div class="space-y-3">
+                        <label class="flex items-start text-white text-sm">
+                            <input type="checkbox" id="privacyConsent" required 
+                                   class="mt-1 mr-3 rounded border-gray-300 text-yellow-500 focus:ring-yellow-500">
+                            <span>Accetto il trattamento dei miei dati personali per la partecipazione al concorso *</span>
+                        </label>
+                        
+                        <label class="flex items-start text-white text-sm">
+                            <input type="checkbox" id="marketingConsent" 
+                                   class="mt-1 mr-3 rounded border-gray-300 text-yellow-500 focus:ring-yellow-500">
+                            <span>Acconsento a ricevere comunicazioni commerciali e promozionali</span>
+                        </label>
+                        
+                        ${campaign.privacy_policy_url ? `
+                        <p class="text-white/70 text-xs">
+                            <i class="fas fa-shield-alt mr-1"></i>
+                            Leggi la nostra <a href="${campaign.privacy_policy_url}" target="_blank" class="text-yellow-300 hover:text-yellow-200 underline">Privacy Policy</a>
+                        </p>` : ''}
+                    </div>
+                </div>
+                
+                <!-- Submit Button -->
+                <div class="pt-4">
+                    <button type="submit" class="w-full theme-button text-white font-bold py-3 px-6 transition-all duration-200">
+                        <i class="fas fa-check mr-2"></i>Conferma e Gioca!
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>` : ''}
+
     <!-- Main Game Area -->
-    <main class="flex-1 flex items-center justify-center p-4">
+    <main id="gameSection" class="flex-1 flex items-center justify-center p-4 ${campaign.requires_registration ? 'hidden' : ''}">
         <div class="bg-white/10 backdrop-blur-lg rounded-2xl shadow-2xl p-8 text-center max-w-md w-full">
             <!-- Game Title -->
             <div class="mb-6">
@@ -2921,7 +6325,7 @@ app.get('/play/:slug', async (c) => {
 
             <!-- Scratch Card -->
             <div class="flex justify-center mb-6">
-                <div class="scratch-card" id="scratchCard">
+                <div class="scratch-card relative" id="scratchCard">
                     <div class="prize-content" id="prizeContent">
                         <div id="resultIcon" class="text-4xl mb-2">🎁</div>
                         <div id="resultText" class="text-center">
@@ -2938,7 +6342,7 @@ app.get('/play/:slug', async (c) => {
             <!-- Game Controls -->
             <div class="space-y-4">
                 <button id="playBtn" data-onclick="startGame()" 
-                        class="w-full bg-yellow-500 hover:bg-yellow-600 text-black font-bold py-3 px-6 rounded-lg transition-colors">
+                        class="w-full theme-button text-white font-bold py-3 px-6 transition-all duration-200">
                     <i class="fas fa-play mr-2"></i>Inizia a Grattare!
                 </button>
                 
@@ -2948,8 +6352,8 @@ app.get('/play/:slug', async (c) => {
                 </div>
                 
                 <button id="newGameBtn" data-onclick="newGame()" 
-                        class="hidden w-full bg-blue-500 hover:bg-blue-600 text-white font-bold py-2 px-4 rounded-lg">
-                    Gioca di Nuovo
+                        class="hidden w-full theme-button text-white font-bold py-2 px-4 transition-all duration-200" style="opacity: 0.8;">
+                    <i class="fas fa-redo mr-2"></i>Gioca di Nuovo
                 </button>
             </div>
         </div>
@@ -2958,40 +6362,296 @@ app.get('/play/:slug', async (c) => {
     <!-- Footer -->
     <footer class="bg-white/10 backdrop-blur-lg py-4">
         <div class="max-w-4xl mx-auto px-4 text-center text-white/60 text-sm">
-            <p>🏪 ${campaign.business_name} • 🎯 ${campaign.business_category}</p>
+            <p>🏪 ${campaign.business_name || 'Business'} • 🎯 ${campaign.business_category || 'Category'}</p>
             <p class="mt-1">Powered by <strong>GrattaVinci Pro</strong></p>
         </div>
     </footer>
 
     <script>
-        // Game data
+        // Game data with theme integration
         const campaignData = {
             id: ${campaign.id},
-            name: '${campaign.campaign_name}',
-            business: '${campaign.business_name}',
-            slug: '${slug}'
+            name: ${JSON.stringify(campaign.campaign_name)},
+            business: ${JSON.stringify(campaign.business_name)},
+            slug: ${JSON.stringify(slug)},
+            themeId: ${JSON.stringify(gameTheme.id || 'default')}
+        };
+        
+        const gameThemeConfig = {
+            id: ${JSON.stringify(gameTheme.id || 'default')},
+            name: ${JSON.stringify(gameTheme.name || 'Default')},
+            scratchBrushSize: ${gameTheme.game?.scratchBrushSize || 15},
+            scratchThreshold: ${gameTheme.game?.scratchThreshold || 30},
+            colors: {
+                win: ${JSON.stringify(gameTheme.colors.game?.winHighlight || '#10B981')},
+                lose: ${JSON.stringify(gameTheme.colors.game?.loseColor || '#EF4444')},
+                scratch: ${JSON.stringify(gameTheme.colors.game?.scratchSurface || '#C0C0C0')}
+            },
+            icons: {
+                win: ${JSON.stringify(gameTheme.assets?.icons?.win || '🎉')},
+                lose: ${JSON.stringify(gameTheme.assets?.icons?.lose || '😔')},
+                scratch: ${JSON.stringify(gameTheme.assets?.icons?.scratch || '👆')}
+            }
         };
         
         const prizes = ${JSON.stringify(prizes)};
         
+        console.log('🎨 Game theme loaded:', gameThemeConfig.name);
+        console.log('🎮 Theme config:', gameThemeConfig);
+        
         let gameActive = false;
         let gameResult = null;
+        let playerRegistered = ${campaign.requires_registration ? 'false' : 'true'};
+        let playerData = null;
         
-        function startGame() {
-            if (gameActive) return;
-            
-            gameActive = true;
-            document.getElementById('playBtn').disabled = true;
-            document.getElementById('playBtn').innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Preparazione...';
-            
-            // Initialize scratch canvas
-            setTimeout(() => {
-                initScratchCanvas();
-                document.getElementById('playBtn').innerHTML = '<i class="fas fa-check mr-2"></i>Gratta la superficie!';
-            }, 500);
+        // 📝 PLAYER REGISTRATION SYSTEM
+        async function handlePlayerRegistration(formData) {
+            try {
+                console.log('📝 Submitting player registration:', formData);
+                
+                // Send registration data to server
+                const response = await fetch('/api/players/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        campaign_id: campaignData.id,
+                        ...formData
+                    })
+                });
+                
+                if (response.ok) {
+                    const result = await response.json();
+                    playerData = result.player;
+                    playerRegistered = true;
+                    
+                    console.log('✅ Player registered successfully:', result);
+                    showGameAfterRegistration();
+                    return true;
+                } else {
+                    const error = await response.json();
+                    console.error('❌ Registration failed:', error);
+                    alert('Errore nella registrazione: ' + (error.message || 'Riprova più tardi'));
+                    return false;
+                }
+            } catch (error) {
+                console.error('❌ Registration error:', error);
+                alert('Errore di connessione. Riprova più tardi.');
+                return false;
+            }
         }
         
-        function playGame() {
+        function showGameAfterRegistration() {
+            // Hide registration section
+            const registrationSection = document.getElementById('registrationSection');
+            if (registrationSection) {
+                registrationSection.style.display = 'none';
+            }
+            
+            // Show game section
+            const gameSection = document.getElementById('gameSection');
+            if (gameSection) {
+                gameSection.classList.remove('hidden');
+                gameSection.style.display = 'flex';
+            }
+            
+            // Update welcome message with player name
+            if (playerData && playerData.first_name) {
+                const gameTitle = document.querySelector('#gameSection h2');
+                if (gameTitle) {
+                    gameTitle.innerHTML = 'Ciao ' + playerData.first_name + '! 🎮<br><span class="text-lg">Gratta e Vinci!</span>';
+                }
+            }
+            
+            console.log('🎮 Game section shown after registration');
+        }
+        
+        async function startGame() {
+            if (gameActive) return;
+            
+            // 🔒 CHECK GAME ELIGIBILITY FIRST
+            const playBtn = document.getElementById('playBtn');
+            playBtn.disabled = true;
+            playBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Verifico eligibilità...';
+            
+            try {
+                // Generate browser fingerprint for anonymous users
+                const fingerprint = generateBrowserFingerprint();
+                
+                // Check if user can play
+                const eligibilityCheck = await fetch('/api/game/check-eligibility', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        campaign_id: campaignData.id,
+                        player_id: playerData?.id || null,
+                        player_fingerprint: fingerprint
+                    })
+                });
+                
+                const eligibility = await eligibilityCheck.json();
+                console.log('🔒 Eligibility check:', eligibility);
+                
+                if (!eligibility.can_play) {
+                    // Show ineligibility message
+                    showIneligibilityMessage(eligibility);
+                    
+                    playBtn.disabled = true;
+                    playBtn.innerHTML = '<i class="fas fa-ban mr-2"></i>' + 
+                        (eligibility.reason === 'already_played' ? 'Già Giocato' : 'Non Disponibile');
+                    return;
+                }
+                
+                // If eligible, proceed with game
+                gameActive = true;
+                playBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Preparazione...';
+                
+                // Initialize scratch canvas
+                setTimeout(() => {
+                    initScratchCanvas();
+                    playBtn.innerHTML = '<i class="fas fa-check mr-2"></i>Gratta la superficie!';
+                }, 500);
+                
+            } catch (error) {
+                console.error('Error checking eligibility:', error);
+                
+                // In case of error, allow game to proceed (fallback)
+                console.log('🔄 Eligibility check failed, proceeding with game (fallback mode)');
+                
+                gameActive = true;
+                playBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Preparazione...';
+                
+                setTimeout(() => {
+                    initScratchCanvas();
+                    playBtn.innerHTML = '<i class="fas fa-check mr-2"></i>Gratta la superficie!';
+                }, 500);
+            }
+        }
+        
+        // 🎯 Generate browser fingerprint for anonymous user tracking
+        function generateBrowserFingerprint() {
+            const canvas = document.createElement('canvas');
+            const ctx = canvas.getContext('2d');
+            ctx.textBaseline = 'top';
+            ctx.font = '14px Arial';
+            ctx.fillText('Browser fingerprint', 2, 2);
+            
+            const fingerprint = [
+                navigator.userAgent,
+                navigator.language,
+                screen.width + 'x' + screen.height,
+                new Date().getTimezoneOffset(),
+                canvas.toDataURL(),
+                navigator.hardwareConcurrency || 0
+            ].join('|');
+            
+            // Create hash of fingerprint
+            let hash = 0;
+            for (let i = 0; i < fingerprint.length; i++) {
+                const char = fingerprint.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash; // Convert to 32bit integer
+            }
+            
+            return 'fp_' + Math.abs(hash).toString(36);
+        }
+        
+        // 🚫 Show ineligibility message
+        function showIneligibilityMessage(eligibility) {
+            const gameArea = document.getElementById('gameSection');
+            if (!gameArea) return;
+            
+            // Create ineligibility overlay
+            const overlay = document.createElement('div');
+            overlay.id = 'ineligibility-overlay';
+            overlay.className = 'absolute inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 rounded-2xl';
+            
+            let message = '';
+            let icon = '';
+            
+            switch (eligibility.reason) {
+                case 'already_played':
+                    icon = '🎮';
+                    message = '<h3 class="text-xl font-bold text-white mb-2">Hai già giocato!</h3><p class="text-white/80">Puoi partecipare una sola volta per campagna.</p>';
+                    if (eligibility.previous_session) {
+                        const playedDate = new Date(eligibility.previous_session.played_at).toLocaleDateString('it-IT');
+                        const result = eligibility.previous_session.won ? '🎉 Hai vinto!' : '😔 Non hai vinto';
+                        message += '<p class="text-white/60 text-sm mt-2">Ultimo gioco: ' + playedDate + ' - ' + result + '</p>';
+                    }
+                    break;
+                case 'campaign_ended':
+                    icon = '⏰';
+                    message = '<h3 class="text-xl font-bold text-white mb-2">Campagna terminata</h3><p class="text-white/80">Questa campagna è scaduta.</p>';
+                    break;
+                case 'max_winners_reached':
+                    icon = '🏆';
+                    message = '<h3 class="text-xl font-bold text-white mb-2">Premi esauriti</h3><p class="text-white/80">Tutti i premi sono stati assegnati.</p>';
+                    break;
+                default:
+                    icon = '❌';
+                    message = '<h3 class="text-xl font-bold text-white mb-2">Gioco non disponibile</h3><p class="text-white/80">' + eligibility.message + '</p>';
+            }
+            
+            overlay.innerHTML = 
+                '<div class="text-center p-8">' +
+                    '<div class="text-6xl mb-4">' + icon + '</div>' +
+                    message +
+                    '<button onclick="closeIneligibilityOverlay()" ' +
+                            'class="mt-6 bg-white hover:bg-gray-100 text-gray-900 font-bold py-2 px-6 rounded-lg transition-colors">' +
+                        'OK, ho capito' +
+                    '</button>' +
+                '</div>';
+            
+            gameArea.appendChild(overlay);
+        }
+        
+        // Close ineligibility overlay
+        window.closeIneligibilityOverlay = function() {
+            const overlay = document.getElementById('ineligibility-overlay');
+            if (overlay) {
+                overlay.remove();
+            }
+        }
+        
+        // Download voucher PDF
+        window.downloadVoucher = async function(voucherCode) {
+            try {
+                const response = await fetch('/api/voucher/' + voucherCode + '/pdf');
+                
+                if (!response.ok) {
+                    throw new Error('Errore nel download del voucher');
+                }
+                
+                // Get filename from response headers or use default
+                const contentDisposition = response.headers.get('Content-Disposition');
+                let filename = 'voucher.pdf';
+                if (contentDisposition) {
+                    const match = contentDisposition.match(/filename="([^"]+)"/);
+                    if (match) {
+                        filename = match[1];
+                    }
+                }
+                
+                // Download the PDF
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                console.log('Voucher PDF scaricato con successo');
+                
+            } catch (error) {
+                console.error('Errore download voucher:', error);
+                alert('Errore nel download del voucher PDF. Riprova più tardi.');
+            }
+        }
+        
+        async function playGame() {
             // Calculate win/lose based on probability
             const totalProbability = prizes.reduce((sum, prize) => sum + prize.probability_percentage, 0);
             const random = Math.random() * 100;
@@ -3007,15 +6667,250 @@ app.get('/play/:slug', async (c) => {
                 }
             }
             
-            gameResult = {
-                won: wonPrize !== null,
-                prize: wonPrize,
-                code: wonPrize ? 'WIN-' + Date.now().toString().slice(-6).toUpperCase() : null
-            };
+            const gameWon = wonPrize !== null;
+            
+            // Register game session and generate voucher if winner
+            try {
+                const sessionData = {
+                    campaign_id: campaign.id,
+                    player_id: playerData?.id || null,
+                    player_fingerprint: playerData?.id ? null : browserFingerprint,
+                    won: gameWon,
+                    prize_id: wonPrize?.id || null
+                };
+                
+                const response = await fetch('/api/game/session', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(sessionData)
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Failed to record game session');
+                }
+                
+                const sessionResult = await response.json();
+                
+                gameResult = {
+                    won: gameWon,
+                    prize: wonPrize,
+                    code: sessionResult.voucher_code || null,
+                    voucher_id: sessionResult.voucher_id || null,
+                    session_id: sessionResult.session_id
+                };
+                
+            } catch (error) {
+                console.error('Error recording game session:', error);
+                
+                // Fallback to local game result if API fails
+                gameResult = {
+                    won: gameWon,
+                    prize: wonPrize,
+                    code: wonPrize ? 'WIN-' + Date.now().toString().slice(-6).toUpperCase() : null,
+                    error: 'Session recording failed'
+                };
+            }
             
             // Animate scratch effect
             animateScratch();
         }
+        
+        // 🎬 ADVANCED PARTICLE SYSTEM 🎬
+        class ParticleSystem {
+            constructor(canvas) {
+                this.canvas = canvas;
+                this.ctx = canvas.getContext('2d');
+                this.particles = [];
+                this.running = false;
+            }
+            
+            createParticle(type, x, y, options = {}) {
+                const defaults = {
+                    velocity: { x: (Math.random() - 0.5) * 4, y: Math.random() * -2 - 1 },
+                    life: 1.0,
+                    decay: 0.02,
+                    size: Math.random() * 4 + 2,
+                    color: 'hsl(' + Math.random() * 360 + ', 70%, 60%)',
+                    gravity: 0.1
+                };
+                
+                const particle = {
+                    type,
+                    x, y,
+                    ...defaults,
+                    ...options
+                };
+                
+                this.particles.push(particle);
+                return particle;
+            }
+            
+            // 🎆 Coriandoli per vittoria
+            createConfetti(x, y, count = 50) {
+                const colors = ['#FFD700', '#FF6B35', '#FF0080', '#00FF80', '#0080FF', '#8000FF'];
+                
+                for (let i = 0; i < count; i++) {
+                    this.createParticle('confetti', x, y, {
+                        velocity: {
+                            x: (Math.random() - 0.5) * 8,
+                            y: Math.random() * -6 - 2
+                        },
+                        size: Math.random() * 6 + 2,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        life: 1.0,
+                        decay: 0.01,
+                        rotation: Math.random() * Math.PI * 2,
+                        rotationSpeed: (Math.random() - 0.5) * 0.2
+                    });
+                }
+            }
+            
+            // ✨ Scintille per grattatura
+            createScratchSparks(x, y, count = 8) {
+                const sparkColors = ['#FFD700', '#FFA500', '#FF4500'];
+                
+                for (let i = 0; i < count; i++) {
+                    this.createParticle('spark', x, y, {
+                        velocity: {
+                            x: (Math.random() - 0.5) * 6,
+                            y: (Math.random() - 0.5) * 6
+                        },
+                        size: Math.random() * 3 + 1,
+                        color: sparkColors[Math.floor(Math.random() * sparkColors.length)],
+                        life: 0.8,
+                        decay: 0.05,
+                        glow: true
+                    });
+                }
+            }
+            
+            // 🎇 Fuochi d'artificio per vittoria
+            createFireworks(x, y) {
+                const colors = ['#FF0040', '#FF4000', '#FFFF00', '#40FF00', '#0040FF', '#FF00FF'];
+                
+                // Esplosione principale
+                for (let i = 0; i < 30; i++) {
+                    const angle = (Math.PI * 2 * i) / 30;
+                    const speed = Math.random() * 4 + 2;
+                    
+                    this.createParticle('firework', x, y, {
+                        velocity: {
+                            x: Math.cos(angle) * speed,
+                            y: Math.sin(angle) * speed
+                        },
+                        size: Math.random() * 4 + 2,
+                        color: colors[Math.floor(Math.random() * colors.length)],
+                        life: 1.0,
+                        decay: 0.015,
+                        glow: true,
+                        trail: true
+                    });
+                }
+            }
+            
+            update() {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const particle = this.particles[i];
+                    
+                    // Update position
+                    particle.x += particle.velocity.x;
+                    particle.y += particle.velocity.y;
+                    
+                    // Apply gravity
+                    if (particle.gravity) {
+                        particle.velocity.y += particle.gravity;
+                    }
+                    
+                    // Update rotation
+                    if (particle.rotationSpeed) {
+                        particle.rotation += particle.rotationSpeed;
+                    }
+                    
+                    // Update life
+                    particle.life -= particle.decay;
+                    
+                    // Remove dead particles
+                    if (particle.life <= 0) {
+                        this.particles.splice(i, 1);
+                    }
+                }
+            }
+            
+            render() {
+                this.ctx.save();
+                
+                for (const particle of this.particles) {
+                    this.ctx.save();
+                    
+                    // Set alpha based on life
+                    this.ctx.globalAlpha = particle.life;
+                    
+                    // Add glow effect
+                    if (particle.glow) {
+                        this.ctx.shadowColor = particle.color;
+                        this.ctx.shadowBlur = 10;
+                    }
+                    
+                    // Draw particle based on type
+                    switch (particle.type) {
+                        case 'confetti':
+                            this.ctx.translate(particle.x, particle.y);
+                            if (particle.rotation) {
+                                this.ctx.rotate(particle.rotation);
+                            }
+                            this.ctx.fillStyle = particle.color;
+                            this.ctx.fillRect(-particle.size/2, -particle.size/2, particle.size, particle.size);
+                            break;
+                            
+                        case 'spark':
+                        case 'firework':
+                            this.ctx.fillStyle = particle.color;
+                            this.ctx.beginPath();
+                            this.ctx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                            this.ctx.fill();
+                            
+                            // Trail effect for fireworks
+                            if (particle.trail && particle.life > 0.5) {
+                                this.ctx.strokeStyle = particle.color;
+                                this.ctx.lineWidth = particle.size / 2;
+                                this.ctx.beginPath();
+                                this.ctx.moveTo(particle.x, particle.y);
+                                this.ctx.lineTo(
+                                    particle.x - particle.velocity.x * 3,
+                                    particle.y - particle.velocity.y * 3
+                                );
+                                this.ctx.stroke();
+                            }
+                            break;
+                    }
+                    
+                    this.ctx.restore();
+                }
+                
+                this.ctx.restore();
+            }
+            
+            start() {
+                this.running = true;
+                this.animate();
+            }
+            
+            stop() {
+                this.running = false;
+            }
+            
+            animate() {
+                if (!this.running) return;
+                
+                this.update();
+                this.render();
+                
+                requestAnimationFrame(() => this.animate());
+            }
+        }
+        
+        // Global particle system
+        let particleSystem = null;
         
         function animateScratch() {
             const resultIcon = document.getElementById('resultIcon');
@@ -3028,20 +6923,40 @@ app.get('/play/:slug', async (c) => {
             
             setTimeout(() => {
                 if (gameResult.won) {
-                    // Winner
-                    resultIcon.textContent = '🎉';
-                    resultText.innerHTML = '<div class="text-lg font-bold text-green-600">HAI VINTO!</div><div class="text-sm text-gray-700">' + gameResult.prize.prize_name + '</div>';
+                    // 🎉 VICTORY ANIMATION SEQUENCE 🎉
                     
-                    winMessage.innerHTML = '🎉 <strong>Congratulazioni!</strong><br>Hai vinto: <strong>' + gameResult.prize.prize_name + '</strong>';
-                    prizeCode.innerHTML = 'Codice Premio: <strong>' + gameResult.code + '</strong><br><small>Presenta questo codice in negozio per ritirare il premio</small>';
+                    // Winner with themed styling
+                    resultIcon.textContent = gameThemeConfig.icons.win;
+                    resultText.innerHTML = '<div class="text-lg font-bold" style="color: ' + gameThemeConfig.colors.win + '">HAI VINTO!</div><div class="text-sm" style="color: var(--theme-text-inverse)">' + gameResult.prize.prize_name + '</div>';
+                    
+                    winMessage.innerHTML = gameThemeConfig.icons.win + ' <strong>Congratulazioni!</strong><br>Hai vinto: <strong>' + gameResult.prize.prize_name + '</strong>';
+                    
+                    // Create voucher code display with download button
+                    let voucherHtml = 'Codice Premio: <strong>' + gameResult.code + '</strong><br><small>Presenta questo codice in negozio per ritirare il premio</small>';
+                    
+                    // Add download button if voucher was generated successfully
+                    if (gameResult.voucher_id && gameResult.code && !gameResult.error) {
+                        voucherHtml += '<br><br><button onclick="downloadVoucher(\'' + gameResult.code + '\')" class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded transition-colors duration-300 shadow-lg">' +
+                            '📄 Scarica Buono PDF</button><br><small class="text-green-200">Il buono include il logo del cliente e può essere verificato in negozio</small>';
+                    } else if (gameResult.error) {
+                        voucherHtml += '<br><br><small class="text-yellow-200">⚠️ Errore nella generazione del buono digitale. Presenta il codice sopra in negozio.</small>';
+                    }
+                    
+                    prizeCode.innerHTML = voucherHtml;
+                    
+                    // 🎆 LAUNCH VICTORY CELEBRATIONS! 🎆
+                    launchVictoryCelebration();
                     
                 } else {
-                    // Loser
-                    resultIcon.textContent = '😔';
-                    resultText.innerHTML = '<div class="text-lg font-bold text-gray-600">Riprova!</div><div class="text-sm text-gray-500">Non hai vinto questa volta</div>';
+                    // Loser with themed styling - subtle animation
+                    resultIcon.textContent = gameThemeConfig.icons.lose;
+                    resultText.innerHTML = '<div class="text-lg font-bold" style="color: ' + gameThemeConfig.colors.lose + '">Riprova!</div><div class="text-sm" style="color: var(--theme-text-inverse)">Non hai vinto questa volta</div>';
                     
-                    winMessage.innerHTML = '😔 <strong>Non hai vinto questa volta</strong><br>Riprova la prossima volta!';
+                    winMessage.innerHTML = gameThemeConfig.icons.lose + ' <strong>Non hai vinto questa volta</strong><br>Riprova la prossima volta!';
                     prizeCode.innerHTML = '';
+                    
+                    // Gentle consolation animation
+                    addConsoleAnimation();
                 }
                 
                 gameResultDiv.classList.remove('hidden');
@@ -3053,50 +6968,171 @@ app.get('/play/:slug', async (c) => {
             }, 500);
         }
         
+        // 🎊 VICTORY CELEBRATION FUNCTION 🎊
+        function launchVictoryCelebration() {
+            // Create particle canvas overlay
+            const particleCanvas = document.createElement('canvas');
+            particleCanvas.id = 'particleCanvas';
+            particleCanvas.style.position = 'fixed';
+            particleCanvas.style.top = '0';
+            particleCanvas.style.left = '0';
+            particleCanvas.style.width = '100vw';
+            particleCanvas.style.height = '100vh';
+            particleCanvas.style.pointerEvents = 'none';
+            particleCanvas.style.zIndex = '9999';
+            particleCanvas.width = window.innerWidth;
+            particleCanvas.height = window.innerHeight;
+            document.body.appendChild(particleCanvas);
+            
+            // Initialize particle system
+            particleSystem = new ParticleSystem(particleCanvas);
+            particleSystem.start();
+            
+            // 🎆 Launch celebration sequence
+            const centerX = window.innerWidth / 2;
+            const centerY = window.innerHeight / 2;
+            
+            // Initial confetti burst
+            particleSystem.createConfetti(centerX, centerY, 60);
+            
+            // Multiple fireworks with delays
+            setTimeout(() => {
+                particleSystem.createFireworks(centerX - 100, centerY - 50);
+            }, 200);
+            
+            setTimeout(() => {
+                particleSystem.createFireworks(centerX + 100, centerY - 50);
+            }, 400);
+            
+            setTimeout(() => {
+                particleSystem.createFireworks(centerX, centerY - 80);
+                particleSystem.createConfetti(centerX, centerY, 40);
+            }, 600);
+            
+            // Side confetti bursts
+            setTimeout(() => {
+                particleSystem.createConfetti(100, centerY, 30);
+                particleSystem.createConfetti(window.innerWidth - 100, centerY, 30);
+            }, 800);
+            
+            // Final spectacular burst
+            setTimeout(() => {
+                particleSystem.createFireworks(centerX - 150, centerY - 100);
+                particleSystem.createFireworks(centerX + 150, centerY - 100);
+                particleSystem.createConfetti(centerX, centerY - 100, 80);
+            }, 1200);
+            
+            // Cleanup after celebration
+            setTimeout(() => {
+                if (particleSystem) {
+                    particleSystem.stop();
+                    particleCanvas.remove();
+                    particleSystem = null;
+                }
+            }, 8000);
+            
+            // Add screen shake effect
+            addScreenShake();
+        }
+        
+        // 🎭 Console animation for non-winners
+        function addConsoleAnimation() {
+            const resultIcon = document.getElementById('resultIcon');
+            resultIcon.style.animation = 'gentle-bounce 1s ease-in-out';
+            
+            // Add gentle pulse CSS if not exists
+            if (!document.getElementById('consolation-styles')) {
+                const style = document.createElement('style');
+                style.id = 'consolation-styles';
+                style.innerHTML = '@keyframes gentle-bounce {' +
+                    '0%, 100% { transform: scale(1); }' +
+                    '50% { transform: scale(1.1); }' +
+                    '}';
+                document.head.appendChild(style);
+            }
+        }
+        
+        // 📳 Screen shake effect
+        function addScreenShake() {
+            const gameArea = document.querySelector('main');
+            gameArea.style.animation = 'victory-shake 0.8s ease-in-out';
+            
+            // Add shake CSS if not exists
+            if (!document.getElementById('shake-styles')) {
+                const style = document.createElement('style');
+                style.id = 'shake-styles';
+                style.innerHTML = '@keyframes victory-shake {' +
+                    '0%, 100% { transform: translate(0, 0) rotate(0deg); }' +
+                    '10% { transform: translate(-2px, -1px) rotate(-0.5deg); }' +
+                    '20% { transform: translate(2px, -2px) rotate(0.5deg); }' +
+                    '30% { transform: translate(-1px, 1px) rotate(-0.5deg); }' +
+                    '40% { transform: translate(1px, -1px) rotate(0.5deg); }' +
+                    '50% { transform: translate(-2px, 1px) rotate(-0.5deg); }' +
+                    '60% { transform: translate(2px, 1px) rotate(0.5deg); }' +
+                    '70% { transform: translate(-1px, -2px) rotate(-0.5deg); }' +
+                    '80% { transform: translate(1px, 2px) rotate(0.5deg); }' +
+                    '90% { transform: translate(-1px, -1px) rotate(-0.5deg); }' +
+                    '}';
+                document.head.appendChild(style);
+            }
+            
+            // Reset animation after completion
+            setTimeout(() => {
+                gameArea.style.animation = '';
+            }, 800);
+        }
+        
         function initScratchCanvas() {
             const canvas = document.getElementById('scratchCanvas');
             const ctx = canvas.getContext('2d');
             
-            // Fill canvas with scratch surface
-            ctx.fillStyle = '#C0C0C0';
-            ctx.fillRect(0, 0, 300, 200);
+            // Fill canvas with themed scratch surface
+            ctx.fillStyle = gameThemeConfig.colors.scratch;
+            ctx.fillRect(0, 0, ${gameTheme.game?.cardSize?.width || 300}, ${gameTheme.game?.cardSize?.height || 200});
             
-            // Add "Gratta qui!" text
+            // Add themed "Gratta qui!" text
             ctx.fillStyle = '#666';
             ctx.font = 'bold 16px Arial';
             ctx.textAlign = 'center';
-            ctx.fillText('Gratta qui!', 150, 90);
+            ctx.fillText('Gratta qui!', ${(gameTheme.game?.cardSize?.width || 300) / 2}, ${(gameTheme.game?.cardSize?.height || 200) / 2 - 10});
             ctx.font = '24px Arial';
-            ctx.fillText('👆', 150, 120);
+            ctx.fillText(gameThemeConfig.icons.scratch, ${(gameTheme.game?.cardSize?.width || 300) / 2}, ${(gameTheme.game?.cardSize?.height || 200) / 2 + 20});
             
             let isScratching = false;
             let scratchedArea = 0;
             const totalArea = 300 * 200;
             
+            const cardWidth = ${gameTheme.game?.cardSize?.width || 300};
+            const cardHeight = ${gameTheme.game?.cardSize?.height || 200};
+            const scratchThreshold = gameThemeConfig.scratchThreshold;
+            
             function getMousePos(e) {
                 const rect = canvas.getBoundingClientRect();
                 return {
-                    x: (e.clientX - rect.left) * (300 / rect.width),
-                    y: (e.clientY - rect.top) * (200 / rect.height)
+                    x: (e.clientX - rect.left) * (cardWidth / rect.width),
+                    y: (e.clientY - rect.top) * (cardHeight / rect.height)
                 };
             }
             
             function getTouchPos(e) {
                 const rect = canvas.getBoundingClientRect();
                 return {
-                    x: (e.touches[0].clientX - rect.left) * (300 / rect.width),
-                    y: (e.touches[0].clientY - rect.top) * (200 / rect.height)
+                    x: (e.touches[0].clientX - rect.left) * (cardWidth / rect.width),
+                    y: (e.touches[0].clientY - rect.top) * (cardHeight / rect.height)
                 };
             }
             
             function scratch(x, y) {
                 ctx.globalCompositeOperation = 'destination-out';
                 ctx.beginPath();
-                ctx.arc(x, y, 15, 0, 2 * Math.PI);
+                ctx.arc(x, y, gameThemeConfig.scratchBrushSize, 0, 2 * Math.PI);
                 ctx.fill();
                 
-                // Calculate scratched area
-                const imageData = ctx.getImageData(0, 0, 300, 200);
+                // ✨ CREATE SCRATCH TRAIL EFFECTS ✨
+                createScratchEffects(x, y);
+                
+                // Calculate scratched area with themed dimensions
+                const imageData = ctx.getImageData(0, 0, cardWidth, cardHeight);
                 const pixels = imageData.data;
                 let transparent = 0;
                 
@@ -3104,12 +7140,102 @@ app.get('/play/:slug', async (c) => {
                     if (pixels[i] === 0) transparent++;
                 }
                 
-                scratchedArea = transparent / (totalArea / 4) * 100;
+                scratchedArea = transparent / ((cardWidth * cardHeight) / 4) * 100;
                 
-                // If 30% is scratched, reveal the prize
-                if (scratchedArea > 30) {
+                // If theme threshold is reached, reveal the prize
+                if (scratchedArea > scratchThreshold) {
                     canvas.style.display = 'none';
-                    playGame();
+                    playGame().catch(error => {
+                        console.error('Error in playGame:', error);
+                    });
+                }
+            }
+            
+            // ✨ SCRATCH EFFECTS FUNCTION ✨
+            function createScratchEffects(x, y) {
+                // Create mini particle system for scratch effects
+                if (!window.scratchParticles) {
+                    window.scratchParticles = [];
+                }
+                
+                // Add scratch trail particles
+                const scratchColors = [gameThemeConfig.colors.scratch, '#FFFFFF', '#F0F0F0'];
+                
+                for (let i = 0; i < 3; i++) {
+                    const particle = {
+                        x: x + (Math.random() - 0.5) * 10,
+                        y: y + (Math.random() - 0.5) * 10,
+                        size: Math.random() * 3 + 1,
+                        color: scratchColors[Math.floor(Math.random() * scratchColors.length)],
+                        life: 1.0,
+                        decay: 0.08,
+                        velocity: {
+                            x: (Math.random() - 0.5) * 2,
+                            y: (Math.random() - 0.5) * 2
+                        }
+                    };
+                    window.scratchParticles.push(particle);
+                }
+                
+                // Animate scratch particles
+                animateScratchParticles();
+            }
+            
+            // 🎨 SCRATCH PARTICLES ANIMATION 🎨
+            function animateScratchParticles() {
+                if (!window.scratchParticles || window.scratchParticles.length === 0) return;
+                
+                // Create overlay canvas for scratch effects
+                let scratchEffectCanvas = document.getElementById('scratchEffectCanvas');
+                if (!scratchEffectCanvas) {
+                    scratchEffectCanvas = document.createElement('canvas');
+                    scratchEffectCanvas.id = 'scratchEffectCanvas';
+                    scratchEffectCanvas.style.position = 'absolute';
+                    scratchEffectCanvas.style.top = '0';
+                    scratchEffectCanvas.style.left = '0';
+                    scratchEffectCanvas.style.width = '100%';
+                    scratchEffectCanvas.style.height = '100%';
+                    scratchEffectCanvas.style.pointerEvents = 'none';
+                    scratchEffectCanvas.style.borderRadius = '16px';
+                    scratchEffectCanvas.width = cardWidth;
+                    scratchEffectCanvas.height = cardHeight;
+                    document.getElementById('scratchCard').appendChild(scratchEffectCanvas);
+                }
+                
+                const effectCtx = scratchEffectCanvas.getContext('2d');
+                effectCtx.clearRect(0, 0, cardWidth, cardHeight);
+                
+                // Update and render scratch particles
+                for (let i = window.scratchParticles.length - 1; i >= 0; i--) {
+                    const particle = window.scratchParticles[i];
+                    
+                    // Update particle
+                    particle.x += particle.velocity.x;
+                    particle.y += particle.velocity.y;
+                    particle.life -= particle.decay;
+                    particle.size *= 0.98; // Shrink over time
+                    
+                    // Remove dead particles
+                    if (particle.life <= 0) {
+                        window.scratchParticles.splice(i, 1);
+                        continue;
+                    }
+                    
+                    // Render particle with glow
+                    effectCtx.save();
+                    effectCtx.globalAlpha = particle.life * 0.7;
+                    effectCtx.shadowColor = particle.color;
+                    effectCtx.shadowBlur = 5;
+                    effectCtx.fillStyle = particle.color;
+                    effectCtx.beginPath();
+                    effectCtx.arc(particle.x, particle.y, particle.size, 0, Math.PI * 2);
+                    effectCtx.fill();
+                    effectCtx.restore();
+                }
+                
+                // Continue animation if particles exist
+                if (window.scratchParticles.length > 0) {
+                    requestAnimationFrame(animateScratchParticles);
                 }
             }
             
@@ -3168,49 +7294,239 @@ app.get('/play/:slug', async (c) => {
             const canvas = document.getElementById('scratchCanvas');
             canvas.style.display = 'block';
             
-            // Reset button
+            // 🧼 CLEANUP PARTICLE SYSTEMS 🧼
+            // Stop particle system if running
+            if (particleSystem) {
+                particleSystem.stop();
+                particleSystem = null;
+            }
+            
+            // Remove particle canvas overlay
+            const particleCanvas = document.getElementById('particleCanvas');
+            if (particleCanvas) {
+                particleCanvas.remove();
+            }
+            
+            // Clear scratch particles
+            if (window.scratchParticles) {
+                window.scratchParticles = [];
+            }
+            
+            // Remove scratch effect canvas
+            const scratchEffectCanvas = document.getElementById('scratchEffectCanvas');
+            if (scratchEffectCanvas) {
+                scratchEffectCanvas.remove();
+            }
+            
+            // Reset button with micro-interaction
             const playBtn = document.getElementById('playBtn');
             playBtn.disabled = false;
             playBtn.innerHTML = '<i class="fas fa-play mr-2"></i>Inizia a Grattare!';
+            
+            // Add button reset animation
+            playBtn.style.transform = 'scale(0.95)';
+            setTimeout(() => {
+                playBtn.style.transform = 'scale(1)';
+                playBtn.style.transition = 'transform 0.15s ease-out';
+            }, 100);
         }
         
-        async function recordGameSession() {
-            try {
-                // This will be implemented with real API
-                const sessionData = {
-                    campaign_id: campaignData.id,
-                    campaign_slug: campaignData.slug,
+        function recordGameSession() {
+            // Game session recording is now handled in playGame() function
+            // This function is kept for analytics logging only
+            if (gameResult) {
+                console.log('Game session completed:', {
                     won: gameResult.won,
-                    prize_id: gameResult.prize ? gameResult.prize.id : null,
-                    prize_code: gameResult.code,
-                    played_at: new Date().toISOString(),
-                    user_agent: navigator.userAgent,
-                    ip_address: 'masked' // Will be handled server-side
+                    prize: gameResult.prize?.prize_name,
+                    code: gameResult.code,
+                    session_id: gameResult.session_id,
+                    timestamp: new Date().toISOString()
+                });
+            }
+        }
+        
+        // 🎨 MICRO-INTERACTIONS SYSTEM 🎨
+        function addMicroInteractions() {
+            const buttons = document.querySelectorAll('button');
+            
+            buttons.forEach(button => {
+                // Hover effects
+                button.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateY(-2px) scale(1.02)';
+                    this.style.boxShadow = '0 8px 25px rgba(0,0,0,0.15)';
+                });
+                
+                button.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateY(0) scale(1)';
+                    this.style.boxShadow = '';
+                });
+                
+                // Click effects
+                button.addEventListener('mousedown', function() {
+                    this.style.transform = 'translateY(1px) scale(0.98)';
+                });
+                
+                button.addEventListener('mouseup', function() {
+                    this.style.transform = 'translateY(-2px) scale(1.02)';
+                });
+            });
+            
+            // Add ripple effect to game card
+            const scratchCard = document.getElementById('scratchCard');
+            scratchCard.addEventListener('mouseenter', function() {
+                this.style.transform = 'scale(1.02)';
+                this.style.transition = 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)';
+            });
+            
+            scratchCard.addEventListener('mouseleave', function() {
+                this.style.transform = 'scale(1)';
+            });
+        }
+        
+        // 📱 MOBILE OPTIMIZATIONS 📱
+        function optimizeForMobile() {
+            // Disable particle system on low-end devices
+            const isLowEndDevice = () => {
+                return navigator.hardwareConcurrency <= 2 || 
+                       /Android.*(SM-|LG-|HTC|Sony)/.test(navigator.userAgent);
+            };
+            
+            if (isLowEndDevice()) {
+                console.log('📱 Low-end device detected, reducing particle effects');
+                
+                // Reduce particle count for mobile
+                const originalCreateConfetti = ParticleSystem.prototype.createConfetti;
+                ParticleSystem.prototype.createConfetti = function(x, y, count = 20) {
+                    return originalCreateConfetti.call(this, x, y, Math.min(count, 20));
                 };
                 
-                console.log('Game session recorded:', sessionData);
-                
-                // TODO: Send to analytics API
-                // await fetch('/api/game-sessions', { 
-                //     method: 'POST',
-                //     headers: { 'Content-Type': 'application/json' },
-                //     body: JSON.stringify(sessionData)
-                // });
-                
-            } catch (error) {
-                console.error('Error recording game session:', error);
+                const originalCreateFireworks = ParticleSystem.prototype.createFireworks;
+                ParticleSystem.prototype.createFireworks = function(x, y) {
+                    const colors = ['#FF0040', '#FF4000', '#FFFF00'];
+                    
+                    for (let i = 0; i < 15; i++) { // Reduced from 30
+                        const angle = (Math.PI * 2 * i) / 15;
+                        const speed = Math.random() * 3 + 1;
+                        
+                        this.createParticle('firework', x, y, {
+                            velocity: {
+                                x: Math.cos(angle) * speed,
+                                y: Math.sin(angle) * speed
+                            },
+                            size: Math.random() * 2 + 1,
+                            color: colors[Math.floor(Math.random() * colors.length)],
+                            life: 0.8,
+                            decay: 0.02,
+                            glow: false, // Disable glow for performance
+                            trail: false // Disable trail for performance
+                        });
+                    }
+                };
             }
         }
         
         // Initialize and setup event listeners
+        console.log('🚀 JavaScript loading...');
+        
         document.addEventListener('DOMContentLoaded', function() {
+            console.log('📋 DOM Content Loaded - Starting initialization');
+            
+            try {
+            // 📝 Event listener for player registration form
+            const registrationForm = document.getElementById('playerRegistrationForm');
+            if (registrationForm) {
+                registrationForm.addEventListener('submit', async function(e) {
+                    e.preventDefault();
+                    console.log('📝 Registration form submitted');
+                    
+                    // Collect form data
+                    const formData = {
+                        email: document.getElementById('playerEmail')?.value,
+                        first_name: document.getElementById('playerFirstName')?.value,
+                        last_name: document.getElementById('playerLastName')?.value,
+                        phone: document.getElementById('playerPhone')?.value,
+                        date_of_birth: document.getElementById('playerBirthdate')?.value,
+                        city: document.getElementById('playerCity')?.value,
+                        postal_code: document.getElementById('playerPostalCode')?.value,
+                        privacy_consent: document.getElementById('privacyConsent')?.checked || false,
+                        marketing_consent: document.getElementById('marketingConsent')?.checked || false
+                    };
+                    
+                    // Remove empty fields
+                    Object.keys(formData).forEach(key => {
+                        if (formData[key] === undefined || formData[key] === '') {
+                            delete formData[key];
+                        }
+                    });
+                    
+                    console.log('📝 Registration form data:', formData);
+                    
+                    // Disable submit button during processing
+                    const submitBtn = e.target.querySelector('button[type="submit"]');
+                    const originalText = submitBtn.innerHTML;
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Registrazione...';
+                    
+                    // Submit registration
+                    const success = await handlePlayerRegistration(formData);
+                    
+                    // Re-enable button
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalText;
+                    
+                    if (success) {
+                        console.log('✅ Registration completed, showing game');
+                    }
+                });
+                
+                console.log('📝 Registration form listener attached');
+            }
+            
             // Event listeners for game buttons
-            document.getElementById('playBtn').addEventListener('click', startGame);
-            document.getElementById('newGameBtn').addEventListener('click', newGame);
+            console.log('🔍 Looking for game buttons...');
+            const playBtn = document.getElementById('playBtn');
+            const newGameBtn = document.getElementById('newGameBtn');
+            
+            console.log('🎮 Play button found:', !!playBtn);
+            console.log('🔄 New game button found:', !!newGameBtn);
+            
+            if (playBtn) {
+                console.log('🎯 Adding click listener to play button');
+                playBtn.addEventListener('click', function() {
+                    console.log('🚀 Play button clicked!');
+                    startGame();
+                });
+            } else {
+                console.error('❌ Play button not found!');
+            }
+            
+            if (newGameBtn) {
+                console.log('🔄 Adding click listener to new game button');
+                newGameBtn.addEventListener('click', function() {
+                    console.log('🔄 New game button clicked!');
+                    newGame();
+                });
+            }
+            
+            // 🎆 INITIALIZE ADVANCED FEATURES 🎆
+            addMicroInteractions();
+            optimizeForMobile();
             
             console.log('🎮 Game Engine initialized for:', campaignData.name);
             console.log('🏆 Available prizes:', prizes.length);
             console.log('🎯 Event listeners attached to game buttons');
+            console.log('✨ Advanced animations and particle system ready!');
+            
+            if (${campaign.requires_registration ? true : false}) {
+                console.log('📝 Player registration required for this campaign');
+            }
+            
+            console.log('✅ Initialization completed successfully');
+            
+            } catch (error) {
+                console.error('❌ Error during initialization:', error);
+                console.error('Stack trace:', error.stack);
+            }
         });
     </script>
 </body>
