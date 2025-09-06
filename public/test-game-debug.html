@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Debug Gioco Gratta e Vinci</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            padding: 20px; 
+            background: linear-gradient(135deg, #FF6B35 0%, #F7931E 100%);
+        }
+        .game-container {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            max-width: 400px;
+            margin: 0 auto;
+            text-align: center;
+        }
+        .scratch-card {
+            width: 300px;
+            height: 200px;
+            position: relative;
+            margin: 20px auto;
+            border-radius: 10px;
+            background: linear-gradient(45deg, #FFD23F, #FF6B35);
+            cursor: crosshair;
+        }
+        #scratchCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            border-radius: 10px;
+        }
+        .prize-content {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            z-index: 1;
+        }
+        button {
+            background: #FF6B35;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px;
+        }
+        button:hover {
+            background: #E55527;
+        }
+        button:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .debug-info {
+            background: #f0f0f0;
+            padding: 10px;
+            margin-top: 20px;
+            border-radius: 5px;
+            text-align: left;
+            font-family: monospace;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎮 Test Gratta e Vinci</h1>
+        <p>Debug del sistema di grattamento</p>
+        
+        <div class="scratch-card" id="scratchCard">
+            <div class="prize-content">
+                <div style="font-size: 40px;">🎁</div>
+                <div>PREMIO!</div>
+                <div style="font-size: 14px;">Gratta per scoprire</div>
+            </div>
+            <canvas id="scratchCanvas" width="300" height="200"></canvas>
+        </div>
+        
+        <button onclick="startGame()">🚀 Inizia Gioco</button>
+        <button onclick="resetCanvas()">🔄 Reset Canvas</button>
+        
+        <div id="result" style="margin-top: 20px;"></div>
+        
+        <div class="debug-info" id="debug">
+            🔍 Debug Info:<br>
+            Canvas: <span id="canvasStatus">Non inizializzato</span><br>
+            Listener: <span id="listenerStatus">Non collegati</span><br>
+            Grattamento: <span id="scratchStatus">Non iniziato</span><br>
+            Area grattata: <span id="areaStatus">0%</span>
+        </div>
+    </div>
+    
+    <script>
+        let canvas, ctx;
+        let isScratching = false;
+        let scratchedPixels = 0;
+        let totalPixels = 300 * 200;
+        let gameActive = false;
+        
+        function log(message) {
+            console.log('🎮 GAME:', message);
+            const debug = document.getElementById('debug');
+            debug.innerHTML += '<br>📝 ' + message;
+        }
+        
+        function initCanvas() {
+            canvas = document.getElementById('scratchCanvas');
+            if (!canvas) {
+                log('❌ Canvas non trovato!');
+                return false;
+            }
+            
+            ctx = canvas.getContext('2d');
+            if (!ctx) {
+                log('❌ Context 2D non disponibile!');
+                return false;
+            }
+            
+            // Riempi canvas con grigio
+            ctx.fillStyle = '#C0C0C0';
+            ctx.fillRect(0, 0, 300, 200);
+            
+            // Aggiungi testo
+            ctx.fillStyle = '#666';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Gratta qui! 👆', 150, 90);
+            ctx.fillText('(mouse o touch)', 150, 120);
+            
+            document.getElementById('canvasStatus').textContent = 'Inizializzato ✅';
+            log('✅ Canvas inizializzato correttamente');
+            
+            setupEventListeners();
+            return true;
+        }
+        
+        function setupEventListeners() {
+            // Mouse events
+            canvas.addEventListener('mousedown', handleStart);
+            canvas.addEventListener('mousemove', handleMove);
+            canvas.addEventListener('mouseup', handleEnd);
+            
+            // Touch events
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchend', handleEnd);
+            
+            document.getElementById('listenerStatus').textContent = 'Collegati ✅';
+            log('✅ Event listener collegati');
+        }
+        
+        function handleStart(e) {
+            if (!gameActive) return;
+            
+            isScratching = true;
+            const pos = getEventPos(e);
+            scratch(pos.x, pos.y);
+            log('🚀 Iniziato grattamento at ' + pos.x + ', ' + pos.y);
+            document.getElementById('scratchStatus').textContent = 'In corso 🔄';
+        }
+        
+        function handleMove(e) {
+            if (!gameActive || !isScratching) return;
+            
+            const pos = getEventPos(e);
+            scratch(pos.x, pos.y);
+        }
+        
+        function handleEnd(e) {
+            isScratching = false;
+        }
+        
+        function handleTouchStart(e) {
+            e.preventDefault();
+            if (!gameActive) return;
+            
+            isScratching = true;
+            const pos = getTouchPos(e);
+            scratch(pos.x, pos.y);
+            log('📱 Touch iniziato at ' + pos.x + ', ' + pos.y);
+        }
+        
+        function handleTouchMove(e) {
+            e.preventDefault();
+            if (!gameActive || !isScratching) return;
+            
+            const pos = getTouchPos(e);
+            scratch(pos.x, pos.y);
+        }
+        
+        function getEventPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (e.clientX - rect.left) * (300 / rect.width),
+                y: (e.clientY - rect.top) * (200 / rect.height)
+            };
+        }
+        
+        function getTouchPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (e.touches[0].clientX - rect.left) * (300 / rect.width),
+                y: (e.touches[0].clientY - rect.top) * (200 / rect.height)
+            };
+        }
+        
+        function scratch(x, y) {
+            // Modalità cancellazione
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.beginPath();
+            ctx.arc(x, y, 15, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            // Conta pixel grattati
+            updateScratchedArea();
+        }
+        
+        function updateScratchedArea() {
+            const imageData = ctx.getImageData(0, 0, 300, 200);
+            const pixels = imageData.data;
+            let transparent = 0;
+            
+            for (let i = 3; i < pixels.length; i += 4) {
+                if (pixels[i] === 0) transparent++;
+            }
+            
+            const percentage = Math.round((transparent / totalPixels) * 100);
+            document.getElementById('areaStatus').textContent = percentage + '%';
+            
+            if (percentage > 30) {
+                log('🎉 PREMIO SVELATO! Area grattata: ' + percentage + '%');
+                document.getElementById('result').innerHTML = '<div style="color: green; font-weight: bold;">🏆 HAI VINTO UNA PIZZA! 🍕</div>';
+                gameActive = false;
+                document.getElementById('scratchStatus').textContent = 'Completato ✅';
+            }
+        }
+        
+        function startGame() {
+            if (gameActive) return;
+            
+            log('🎮 Avvio gioco...');
+            
+            if (!canvas || !ctx) {
+                if (!initCanvas()) {
+                    log('❌ Impossibile inizializzare canvas');
+                    return;
+                }
+            }
+            
+            gameActive = true;
+            scratchedPixels = 0;
+            
+            // Reset canvas
+            ctx.globalCompositeOperation = 'source-over';
+            ctx.fillStyle = '#C0C0C0';
+            ctx.fillRect(0, 0, 300, 200);
+            
+            ctx.fillStyle = '#666';
+            ctx.font = 'bold 16px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('Gratta qui! 👆', 150, 90);
+            ctx.fillText('(mouse o touch)', 150, 120);
+            
+            document.getElementById('result').innerHTML = '';
+            document.getElementById('scratchStatus').textContent = 'Pronto per grattare 🎯';
+            log('✅ Gioco avviato! Puoi iniziare a grattare');
+        }
+        
+        function resetCanvas() {
+            gameActive = false;
+            isScratching = false;
+            
+            if (canvas && ctx) {
+                ctx.globalCompositeOperation = 'source-over';
+                ctx.fillStyle = '#C0C0C0';
+                ctx.fillRect(0, 0, 300, 200);
+                
+                ctx.fillStyle = '#666';
+                ctx.font = 'bold 16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('Gratta qui! 👆', 150, 90);
+                ctx.fillText('(clicca "Inizia Gioco")', 150, 120);
+            }
+            
+            document.getElementById('result').innerHTML = '';
+            document.getElementById('areaStatus').textContent = '0%';
+            document.getElementById('scratchStatus').textContent = 'Reset 🔄';
+            log('🔄 Canvas resettato');
+        }
+        
+        // Inizializzazione
+        document.addEventListener('DOMContentLoaded', function() {
+            log('📋 DOM caricato, inizializzazione...');
+            
+            if (initCanvas()) {
+                log('🎮 Sistema pronto! Clicca "Inizia Gioco" per giocare');
+            } else {
+                log('❌ Errore nell\'inizializzazione');
+            }
+        });
+    </script>
+</body>
+</html>

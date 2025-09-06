@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Navigazione Voucher - GrattaVinci Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <div class="max-w-4xl mx-auto p-8">
+        <div class="bg-white rounded-lg shadow p-6 mb-6">
+            <h1 class="text-3xl font-bold text-red-600 mb-4">
+                <i class="fas fa-bug mr-2"></i>Test Navigazione Voucher
+            </h1>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <button onclick="testDirectDashboard()" 
+                        class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-3 px-4 rounded">
+                    <i class="fas fa-tachometer-alt mr-2"></i>Test Dashboard Diretta
+                </button>
+                
+                <a href="/dashboard" target="_blank" 
+                   class="bg-green-500 hover:bg-green-700 text-white font-bold py-3 px-4 rounded text-center">
+                    <i class="fas fa-external-link-alt mr-2"></i>Apri Dashboard
+                </a>
+                
+                <button onclick="testVoucherSection()" 
+                        class="bg-yellow-500 hover:bg-yellow-700 text-white font-bold py-3 px-4 rounded">
+                    <i class="fas fa-ticket-alt mr-2"></i>Test Sezione Voucher
+                </button>
+                
+                <button onclick="clearLog()" 
+                        class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-3 px-4 rounded">
+                    <i class="fas fa-eraser mr-2"></i>Pulisci Log
+                </button>
+            </div>
+            
+            <div class="bg-black text-green-400 p-4 rounded font-mono text-sm overflow-y-auto" style="height: 500px;">
+                <div id="testLog">🚀 Test Console Inizializzata<br><span class="text-yellow-400">[INFO]</span> Clicca un pulsante per iniziare i test<br></div>
+            </div>
+        </div>
+        
+        <!-- DASHBOARD EMBEDDED PER TEST -->
+        <div class="bg-white rounded-lg shadow p-6">
+            <h2 class="text-xl font-bold mb-4">📊 Dashboard Embedded (per test)</h2>
+            <iframe id="dashboardFrame" src="/dashboard" width="100%" height="600" 
+                    class="border rounded" style="border: 2px solid #ccc;">
+            </iframe>
+        </div>
+    </div>
+    
+    <script>
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('testLog');
+            const timestamp = new Date().toLocaleTimeString('it-IT');
+            const colors = {
+                info: 'text-green-400',
+                warn: 'text-yellow-400',
+                error: 'text-red-400',
+                success: 'text-blue-400'
+            };
+            const color = colors[type] || colors.info;
+            
+            logDiv.innerHTML += `<br><span class="${color}">[${timestamp}]</span> ${message}`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+        
+        function clearLog() {
+            document.getElementById('testLog').innerHTML = '🚀 Test Console Pulita<br>';
+        }
+        
+        function testDirectDashboard() {
+            log('🚨 INIZIANDO TEST DASHBOARD DIRETTA...', 'warn');
+            
+            fetch('/dashboard')
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP ${response.status}`);
+                    }
+                    return response.text();
+                })
+                .then(html => {
+                    log('✅ Dashboard caricata con successo', 'success');
+                    
+                    // Test presenza sezione voucher
+                    if (html.includes('id="section-vouchers"')) {
+                        log('✅ Sezione "section-vouchers" trovata nell\'HTML', 'success');
+                    } else {
+                        log('❌ Sezione "section-vouchers" NON trovata nell\'HTML', 'error');
+                    }
+                    
+                    // Test presenza link voucher
+                    if (html.includes('data-section="vouchers"')) {
+                        log('✅ Link navigazione "vouchers" trovato', 'success');
+                    } else {
+                        log('❌ Link navigazione "vouchers" NON trovato', 'error');
+                    }
+                    
+                    // Test presenza funzione showSection
+                    if (html.includes('function showSection')) {
+                        log('✅ Funzione showSection presente nell\'HTML', 'success');
+                    } else {
+                        log('❌ Funzione showSection NON trovata', 'error');
+                    }
+                    
+                    // Test lista sezioni
+                    const sectionsMatch = html.match(/const sections = \[(.*?)\]/);
+                    if (sectionsMatch) {
+                        log('📋 Lista sezioni trovata: ' + sectionsMatch[1], 'info');
+                        if (sectionsMatch[1].includes('vouchers')) {
+                            log('✅ "vouchers" presente nella lista sezioni', 'success');
+                        } else {
+                            log('❌ "vouchers" NON presente nella lista sezioni', 'error');
+                        }
+                    } else {
+                        log('❌ Lista sezioni non trovata nel codice', 'error');
+                    }
+                })
+                .catch(error => {
+                    log('❌ Errore nel caricamento dashboard: ' + error.message, 'error');
+                });
+        }
+        
+        function testVoucherSection() {
+            log('🚨 TESTANDO SEZIONE VOUCHER NELL\'IFRAME...', 'warn');
+            
+            const iframe = document.getElementById('dashboardFrame');
+            
+            try {
+                const iframeDoc = iframe.contentDocument || iframe.contentWindow.document;
+                const iframeWin = iframe.contentWindow;
+                
+                log('✅ Accesso iframe riuscito', 'success');
+                
+                // Test presenza sezione voucher
+                const voucherSection = iframeDoc.getElementById('section-vouchers');
+                if (voucherSection) {
+                    log('✅ Sezione voucher trovata nel DOM dell\'iframe', 'success');
+                    log('📊 Stato corrente: display=' + voucherSection.style.display + ', classes=' + voucherSection.className, 'info');
+                } else {
+                    log('❌ Sezione voucher NON trovata nel DOM dell\'iframe', 'error');
+                }
+                
+                // Test presenza link voucher
+                const voucherLink = iframeDoc.querySelector('[data-section="vouchers"]');
+                if (voucherLink) {
+                    log('✅ Link voucher trovato nel DOM', 'success');
+                    log('📋 Testo link: "' + voucherLink.textContent.trim() + '"', 'info');
+                    
+                    // Test click simulato
+                    log('👆 Simulando click sul link voucher...', 'warn');
+                    voucherLink.click();
+                    
+                    // Verifica risultato dopo click
+                    setTimeout(() => {
+                        if (voucherSection) {
+                            const isVisible = voucherSection.style.display !== 'none' && !voucherSection.classList.contains('hidden');
+                            if (isVisible) {
+                                log('🎉 SUCCESS! Sezione voucher ora VISIBILE dopo il click!', 'success');
+                            } else {
+                                log('❌ FAIL! Sezione voucher ancora nascosta dopo il click', 'error');
+                                log('📊 Display: ' + voucherSection.style.display, 'info');
+                                log('📊 Classes: ' + voucherSection.className, 'info');
+                            }
+                        }
+                    }, 1000);
+                    
+                } else {
+                    log('❌ Link voucher NON trovato nel DOM dell\'iframe', 'error');
+                }
+                
+                // Test funzione showSection
+                if (typeof iframeWin.showSection === 'function') {
+                    log('✅ Funzione showSection disponibile', 'success');
+                    log('🔧 Chiamando direttamente showSection("vouchers")...', 'info');
+                    
+                    try {
+                        iframeWin.showSection('vouchers');
+                        log('✅ Chiamata showSection completata senza errori', 'success');
+                        
+                        setTimeout(() => {
+                            if (voucherSection) {
+                                const isVisible = voucherSection.style.display !== 'none';
+                                if (isVisible) {
+                                    log('🎉 SUCCESS! showSection ha reso visibile la sezione voucher!', 'success');
+                                } else {
+                                    log('❌ showSection non ha reso visibile la sezione', 'error');
+                                }
+                            }
+                        }, 500);
+                        
+                    } catch (funcError) {
+                        log('❌ Errore nella chiamata showSection: ' + funcError.message, 'error');
+                    }
+                } else {
+                    log('❌ Funzione showSection NON disponibile nell\'iframe', 'error');
+                }
+                
+            } catch (iframeError) {
+                log('❌ Errore accesso iframe: ' + iframeError.message, 'error');
+                log('ℹ️ Prova a ricaricare la pagina se l\'iframe non è caricato', 'warn');
+            }
+        }
+        
+        // Test automatico all'avvio
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                log('🔄 Avviando test automatico...', 'info');
+                testDirectDashboard();
+            }, 2000);
+        });
+        
+        // Test iframe quando si carica
+        document.getElementById('dashboardFrame').addEventListener('load', () => {
+            log('📊 Dashboard iframe caricata - pronta per i test', 'info');
+        });
+    </script>
+</body>
+</html>

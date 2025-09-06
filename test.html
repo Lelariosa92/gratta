@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html>
+<head><title>Test</title></head>
+<body>
+<div id="gameResult" class="hidden">Hidden div</div>
+<button id="playBtn">Play</button>
+
+<script>
+// Simulate the exact same logic as in the game
+const CAMPAIGN_DATA = {
+    requiresRegistration: true
+};
+
+window.userRegistered = false;
+
+function showRegistrationForm() {
+    console.log('📝 Showing registration form...');
+    
+    const gameResult = document.getElementById('gameResult');
+    if (!gameResult) {
+        console.error('❌ gameResult element not found');
+        return;
+    }
+    
+    gameResult.classList.remove('hidden');
+    gameResult.innerHTML = `
+        <div class="registration-form bg-white rounded-lg p-6 shadow-xl max-w-md mx-auto">
+            <h3>REGISTRAZIONE FORM APPEARED!</h3>
+        </div>
+    `;
+    console.log('✅ Form should be visible now');
+}
+
+function startGame() {
+    console.log('🎮 Starting game...');
+    console.log('📋 Registration check:', { 
+        requiresRegistration: CAMPAIGN_DATA.requiresRegistration, 
+        userRegistered: window.userRegistered 
+    });
+    
+    // Controlla se la registrazione è richiesta
+    if (CAMPAIGN_DATA.requiresRegistration === true && !window.userRegistered) {
+        console.log('📝 Showing registration form');
+        showRegistrationForm();
+        return;
+    }
+    
+    console.log('✅ Game would start normally');
+}
+
+document.getElementById('playBtn').addEventListener('click', startGame);
+console.log('✅ Test setup complete');
+</script>
+</body>
+</html>

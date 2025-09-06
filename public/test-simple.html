@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Navigazione Semplice</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Navigation -->
+    <nav class="bg-white shadow-sm border-b p-4">
+        <div class="flex space-x-4">
+            <button onclick="showSection('overview')" class="px-4 py-2 bg-blue-500 text-white rounded">Panoramica</button>
+            <button onclick="showSection('campaigns')" class="px-4 py-2 bg-green-500 text-white rounded">Campagne</button>
+            <button onclick="showSection('qr-codes')" class="px-4 py-2 bg-yellow-500 text-white rounded">QR Codes</button>
+            <button onclick="showSection('vouchers')" class="px-4 py-2 bg-red-500 text-white rounded">Voucher</button>
+            <button onclick="showSection('themes')" class="px-4 py-2 bg-purple-500 text-white rounded">Temi</button>
+            <button onclick="showSection('players')" class="px-4 py-2 bg-indigo-500 text-white rounded">Nominativi</button>
+            <button onclick="showSection('analytics')" class="px-4 py-2 bg-pink-500 text-white rounded">Analytics</button>
+        </div>
+    </nav>
+    
+    <!-- Content -->
+    <div class="max-w-7xl mx-auto p-8">
+        <!-- Overview Section -->
+        <div id="section-overview" class="dashboard-section">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-2xl font-bold mb-4"><i class="fas fa-tachometer-alt mr-2"></i>Panoramica</h2>
+                <p>Sezione panoramica caricata correttamente!</p>
+            </div>
+        </div>
+        
+        <!-- Campaigns Section -->
+        <div id="section-campaigns" class="dashboard-section hidden">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-2xl font-bold mb-4"><i class="fas fa-bullhorn mr-2"></i>Campagne</h2>
+                <p>Sezione campagne caricata correttamente!</p>
+            </div>
+        </div>
+        
+        <!-- QR Codes Section -->
+        <div id="section-qr-codes" class="dashboard-section hidden">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-2xl font-bold mb-4"><i class="fas fa-qrcode mr-2"></i>QR Codes</h2>
+                <p>Sezione QR codes caricata correttamente!</p>
+            </div>
+        </div>
+        
+        <!-- Vouchers Section -->
+        <div id="section-vouchers" class="dashboard-section hidden">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-2xl font-bold mb-4"><i class="fas fa-ticket-alt mr-2"></i>Voucher</h2>
+                <p>🎉 Sezione voucher caricata correttamente! Qui sarà la dashboard per scaricare i buoni.</p>
+                <div class="mt-4 p-4 bg-green-100 rounded">
+                    <h3 class="font-bold">Dashboard Voucher Funzionalità:</h3>
+                    <ul class="list-disc list-inside mt-2">
+                        <li>📊 Statistiche voucher (totali, attivi, utilizzati)</li>
+                        <li>📋 Lista voucher con filtri</li>
+                        <li>📥 Download PDF buoni premio</li>
+                        <li>🔍 Verifica codici voucher</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Themes Section -->
+        <div id="section-themes" class="dashboard-section hidden">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-2xl font-bold mb-4"><i class="fas fa-palette mr-2"></i>Temi</h2>
+                <p>Sezione temi caricata correttamente!</p>
+            </div>
+        </div>
+        
+        <!-- Players Section -->
+        <div id="section-players" class="dashboard-section hidden">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-2xl font-bold mb-4"><i class="fas fa-users mr-2"></i>Nominativi</h2>
+                <p>Sezione nominativi caricata correttamente!</p>
+            </div>
+        </div>
+        
+        <!-- Analytics Section -->
+        <div id="section-analytics" class="dashboard-section hidden">
+            <div class="bg-white rounded-lg shadow p-6">
+                <h2 class="text-2xl font-bold mb-4"><i class="fas fa-chart-line mr-2"></i>Analytics</h2>
+                <p>Sezione analytics caricata correttamente!</p>
+            </div>
+        </div>
+    </div>
+    
+    <div class="fixed bottom-4 right-4 bg-black text-green-400 p-4 rounded font-mono text-sm max-w-md">
+        <div id="status">🚀 Test navigazione inizializzato</div>
+    </div>
+    
+    <script>
+        function showSection(sectionName) {
+            console.log('📍 Switching to section:', sectionName);
+            document.getElementById('status').innerHTML = '📍 Switching to: ' + sectionName;
+            
+            // Hide all sections
+            const sections = ['overview', 'campaigns', 'qr-codes', 'vouchers', 'themes', 'players', 'analytics'];
+            sections.forEach(section => {
+                const element = document.getElementById('section-' + section);
+                if (element) {
+                    if (section === sectionName) {
+                        element.classList.remove('hidden');
+                        element.style.display = 'block';
+                    } else {
+                        element.classList.add('hidden');
+                        element.style.display = 'none';
+                    }
+                }
+            });
+            
+            document.getElementById('status').innerHTML = '✅ ' + sectionName + ' attivata!';
+        }
+        
+        // Test automatico
+        console.log('🧪 Test navigazione pronto');
+        document.getElementById('status').innerHTML = '✅ Test pronto - Clicca i pulsanti!';
+    </script>
+</body>
+</html>

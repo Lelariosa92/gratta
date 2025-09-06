@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test Registrazione</title>
+</head>
+<body>
+    <h1>Test Simulazione Click</h1>
+    
+    <script>
+        async function testRegistration() {
+            // Simula il comportamento del click
+            
+            console.log('🧪 Testing registration flow...');
+            
+            // Setup come nel gioco
+            window.userRegistered = false;
+            window.userEmail = null;
+            window.userName = null;
+            
+            const CAMPAIGN_DATA = {
+                id: 1757154548348,
+                name: 'TEST REGISTRAZIONE FINALE',
+                slug: 'test-registrazione-finale-1757154548341',
+                business_name: 'Pizzeria Mario',
+                requiresRegistration: true,
+                prizes: [{"id":1,"prize_name":"Super Premio"}]
+            };
+            
+            console.log('📋 Campaign data:', CAMPAIGN_DATA);
+            
+            // Test della logica
+            if (CAMPAIGN_DATA.requiresRegistration === true && !window.userRegistered) {
+                console.log('✅ SHOULD SHOW REGISTRATION FORM');
+                console.log('🎯 Test PASSED - Registration form should appear');
+                return 'REGISTRATION_REQUIRED';
+            } else {
+                console.log('❌ SHOULD START GAME DIRECTLY');  
+                console.log('⚠️ Test FAILED - Game would start without registration');
+                return 'GAME_START';
+            }
+        }
+        
+        // Auto run test
+        window.addEventListener('load', () => {
+            setTimeout(() => {
+                const result = testRegistration();
+                document.body.innerHTML += `<h2>Result: ${result}</h2>`;
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

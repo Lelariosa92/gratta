@@ -3,7 +3,10 @@
 class AuthManager {
     constructor() {
         this.initializeForm();
-        this.checkExistingAuth();
+        // Only check existing auth on login/homepage, not on dashboard pages
+        if (this.shouldCheckExistingAuth()) {
+            this.checkExistingAuth();
+        }
     }
 
     initializeForm() {
@@ -30,6 +33,20 @@ class AuthManager {
                 }
             }
         });
+    }
+
+    shouldCheckExistingAuth() {
+        // Only redirect if we're on login/homepage pages, not dashboard pages
+        const currentPath = window.location.pathname;
+        const isLoginPage = currentPath === '/' || currentPath === '/login';
+        const isDashboardPage = currentPath.includes('/admin') || 
+                               currentPath.includes('/dashboard') || 
+                               currentPath.includes('/qr-') ||
+                               currentPath.includes('/play');
+        
+        console.log('🔍 Auth check - Path:', currentPath, 'IsLogin:', isLoginPage, 'IsDashboard:', isDashboardPage);
+        
+        return isLoginPage && !isDashboardPage;
     }
 
     checkExistingAuth() {
@@ -109,10 +126,10 @@ class AuthManager {
     redirectToDashboard(role) {
         switch (role) {
             case 'super_admin':
-                window.location.href = '/admin';
+                window.location.href = '/dashboard-complete';
                 break;
             case 'commercial_client':
-                window.location.href = '/dashboard';
+                window.location.href = '/dashboard-complete';
                 break;
             default:
                 console.error('Unknown role:', role);
