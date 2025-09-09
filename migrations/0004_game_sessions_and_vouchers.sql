@@ -2,10 +2,8 @@
 -- Aggiunge controllo partecipazioni uniche e sistema buoni premio
 
 -- Aggiornare la tabella game_sessions per tracking completo
-ALTER TABLE game_sessions ADD COLUMN session_id TEXT UNIQUE;
-ALTER TABLE game_sessions ADD COLUMN player_fingerprint TEXT; -- Browser fingerprint per controllo duplicati
+-- Note: session_id already exists, renamed player_fingerprint to match existing device_fingerprint
 ALTER TABLE game_sessions ADD COLUMN can_play_again BOOLEAN DEFAULT FALSE;
-ALTER TABLE game_sessions ADD COLUMN blocked_reason TEXT; -- Motivo blocco se applicabile
 
 -- Tabella per i buoni premio generati
 CREATE TABLE IF NOT EXISTS prize_vouchers (
@@ -63,9 +61,8 @@ ALTER TABLE campaigns ADD COLUMN current_winners_count INTEGER DEFAULT 0;
 ALTER TABLE campaigns ADD COLUMN prize_budget DECIMAL(12,2); -- Budget totale premi
 ALTER TABLE campaigns ADD COLUMN prize_budget_used DECIMAL(12,2) DEFAULT 0.00;
 
--- Aggiornare campaign_prizes per inventario
+-- Aggiornare campaign_prizes per inventario (prize_value already exists)
 ALTER TABLE campaign_prizes ADD COLUMN quantity_remaining INTEGER;
-ALTER TABLE campaign_prizes ADD COLUMN prize_value DECIMAL(10,2); -- Valore monetario del premio
 ALTER TABLE campaign_prizes ADD COLUMN auto_generate_voucher BOOLEAN DEFAULT TRUE;
 
 -- Vincoli di business logic
@@ -76,5 +73,5 @@ WHERE player_id IS NOT NULL;
 
 -- Per giocatori non registrati, usiamo fingerprint + campaign
 CREATE UNIQUE INDEX IF NOT EXISTS idx_unique_fingerprint_campaign 
-ON game_sessions(player_fingerprint, campaign_id) 
-WHERE player_id IS NULL AND player_fingerprint IS NOT NULL;
+ON game_sessions(device_fingerprint, campaign_id) 
+WHERE player_id IS NULL AND device_fingerprint IS NOT NULL;

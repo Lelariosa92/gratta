@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestione Campagne - GrattaVinci Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gradient-to-br from-blue-900 via-purple-900 to-indigo-900 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white/10 backdrop-blur-lg shadow-lg">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+            <div class="flex items-center">
+                <button onclick="window.location.href='/dashboard'" class="mr-4 text-white/80 hover:text-white">
+                    <i class="fas fa-arrow-left text-xl"></i>
+                </button>
+                <div class="h-12 w-12 bg-gradient-to-r from-yellow-400 to-orange-500 rounded-full flex items-center justify-center mr-4">
+                    <i class="fas fa-ticket-alt text-white text-xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-white text-xl font-bold">Gestione Campagne</h1>
+                    <p class="text-white/80 text-sm">Crea e gestisci le tue campagne gratta e vinci</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-4">
+                <span class="text-white/80">👋 <strong id="userName">Mario</strong></span>
+                <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg transition-colors">
+                    <i class="fas fa-sign-out-alt mr-2"></i>Logout
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-6xl mx-auto px-4 py-8">
+        <!-- Action Bar -->
+        <div class="flex justify-between items-center mb-8">
+            <div>
+                <h2 class="text-white text-2xl font-bold mb-2">Le Tue Campagne</h2>
+                <p class="text-white/80">Gestisci le campagne attive e crea nuove promozioni</p>
+            </div>
+            <button onclick="showCreateCampaignModal()" class="bg-gradient-to-r from-green-500 to-teal-600 hover:from-green-600 hover:to-teal-700 text-white font-bold py-3 px-6 rounded-lg transition-all duration-200 flex items-center">
+                <i class="fas fa-plus mr-2"></i>Nuova Campagna
+            </button>
+        </div>
+
+        <!-- Campaign Stats -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 text-center">
+                <div class="text-3xl mb-2">🎯</div>
+                <div class="text-white text-2xl font-bold">3</div>
+                <div class="text-white/80 text-sm">Campagne Attive</div>
+            </div>
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 text-center">
+                <div class="text-3xl mb-2">👥</div>
+                <div class="text-white text-2xl font-bold">156</div>
+                <div class="text-white/80 text-sm">Partecipazioni Totali</div>
+            </div>
+            <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6 text-center">
+                <div class="text-3xl mb-2">🏆</div>
+                <div class="text-white text-2xl font-bold">34%</div>
+                <div class="text-white/80 text-sm">Tasso di Conversione</div>
+            </div>
+        </div>
+
+        <!-- Campaigns List -->
+        <div class="bg-white/10 backdrop-blur-lg rounded-xl p-6">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-white text-xl font-bold">Campagne Esistenti</h3>
+                <button onclick="loadCampaigns()" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded text-sm">
+                    <i class="fas fa-sync-alt mr-1"></i>Aggiorna
+                </button>
+            </div>
+            
+            <div id="campaignsContainer" class="space-y-6">
+                <!-- Loading placeholder -->
+                <div class="text-center py-8">
+                    <i class="fas fa-spinner fa-spin text-white/50 text-2xl mb-4"></i>
+                    <p class="text-white/70">Caricamento campagne...</p>
+                </div>
+            </div>
+        </div>
+                <!-- Campaign 1 - Mario Pizza -->
+                <div class="bg-white/5 rounded-lg p-6 border border-white/10">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center">
+                            <div class="text-4xl mr-4">🍕</div>
+                            <div>
+                                <h4 class="text-white text-lg font-semibold">Promo Pizza Settembre</h4>
+                                <p class="text-white/70 text-sm">Pizzeria Mario • Creata il 1 Set 2024</p>
+                                <div class="flex items-center mt-2">
+                                    <span class="bg-green-500/20 text-green-300 px-2 py-1 rounded text-xs mr-2">
+                                        <i class="fas fa-circle text-xs mr-1"></i>Attiva
+                                    </span>
+                                    <span class="text-white/60 text-xs">Scade: 30 Settembre 2024</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button onclick="editCampaign('mario-pizza-promo')" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-edit mr-1"></i>Modifica
+                            </button>
+                            <button onclick="testGame('mario-pizza-promo')" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-play mr-1"></i>Testa
+                            </button>
+                            <button onclick="generateQR('mario-pizza-promo')" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-qrcode mr-1"></i>QR
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">47</div>
+                            <div class="text-white/70">Partecipazioni</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">23</div>
+                            <div class="text-white/70">Vincitori</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">48.9%</div>
+                            <div class="text-white/70">Tasso Vittoria</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">€340</div>
+                            <div class="text-white/70">Valore Premi</div>
+                        </div>
+                    </div>
+                    
+                    <div class="mt-4 p-3 bg-black/20 rounded-lg">
+                        <div class="text-white/80 text-sm">
+                            <strong>URL Gioco:</strong> 
+                            <code class="bg-black/30 px-2 py-1 rounded text-xs ml-2">
+                                ${window.location.origin}/play/mario-pizza-promo
+                            </code>
+                            <button onclick="copyToClipboard('${window.location.origin}/play/mario-pizza-promo')" class="ml-2 text-blue-400 hover:text-blue-300">
+                                <i class="fas fa-copy"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Campaign 2 - Salone -->
+                <div class="bg-white/5 rounded-lg p-6 border border-white/10">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center">
+                            <div class="text-4xl mr-4">✂️</div>
+                            <div>
+                                <h4 class="text-white text-lg font-semibold">Salone Laura - Autunno</h4>
+                                <p class="text-white/70 text-sm">Salone di Bellezza • Creata il 15 Ago 2024</p>
+                                <div class="flex items-center mt-2">
+                                    <span class="bg-green-500/20 text-green-300 px-2 py-1 rounded text-xs mr-2">
+                                        <i class="fas fa-circle text-xs mr-1"></i>Attiva
+                                    </span>
+                                    <span class="text-white/60 text-xs">Scade: 15 Novembre 2024</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button onclick="editCampaign('salone-autunno')" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-edit mr-1"></i>Modifica
+                            </button>
+                            <button onclick="testGame('salone-autunno')" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-play mr-1"></i>Testa
+                            </button>
+                            <button onclick="generateQR('salone-autunno')" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-qrcode mr-1"></i>QR
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">32</div>
+                            <div class="text-white/70">Partecipazioni</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">15</div>
+                            <div class="text-white/70">Vincitori</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">46.9%</div>
+                            <div class="text-white/70">Tasso Vittoria</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">€225</div>
+                            <div class="text-white/70">Valore Premi</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Campaign 3 - Gym -->
+                <div class="bg-white/5 rounded-lg p-6 border border-white/10">
+                    <div class="flex justify-between items-start mb-4">
+                        <div class="flex items-center">
+                            <div class="text-4xl mr-4">🏋️</div>
+                            <div>
+                                <h4 class="text-white text-lg font-semibold">FitZone Gym - Iscrizioni</h4>
+                                <p class="text-white/70 text-sm">Palestra • Creata il 10 Lug 2024</p>
+                                <div class="flex items-center mt-2">
+                                    <span class="bg-green-500/20 text-green-300 px-2 py-1 rounded text-xs mr-2">
+                                        <i class="fas fa-circle text-xs mr-1"></i>Attiva
+                                    </span>
+                                    <span class="text-white/60 text-xs">Scade: 31 Dicembre 2024</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex space-x-2">
+                            <button onclick="editCampaign('fitzone-iscrizioni')" class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-edit mr-1"></i>Modifica
+                            </button>
+                            <button onclick="testGame('fitzone-iscrizioni')" class="bg-green-500 hover:bg-green-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-play mr-1"></i>Testa
+                            </button>
+                            <button onclick="generateQR('fitzone-iscrizioni')" class="bg-purple-500 hover:bg-purple-600 text-white px-3 py-1 rounded text-sm">
+                                <i class="fas fa-qrcode mr-1"></i>QR
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">28</div>
+                            <div class="text-white/70">Partecipazioni</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">12</div>
+                            <div class="text-white/70">Vincitori</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">42.9%</div>
+                            <div class="text-white/70">Tasso Vittoria</div>
+                        </div>
+                        <div class="bg-white/5 rounded p-3 text-center">
+                            <div class="text-white font-semibold">€180</div>
+                            <div class="text-white/70">Valore Premi</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Create Campaign Modal -->
+    <div id="createCampaignModal" class="hidden fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-8 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold">🎯 Nuova Campagna</h3>
+                <button onclick="closeCreateCampaignModal()" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <form id="campaignForm" class="space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Nome Campagna *</label>
+                        <input type="text" id="campaignName" required 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                               placeholder="Es: Promo Estate 2024">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Nome Business *</label>
+                        <input type="text" id="businessName" required 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                               placeholder="Es: Ristorante Da Mario">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Descrizione</label>
+                    <textarea id="campaignDescription" rows="3" 
+                              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                              placeholder="Descrivi la tua campagna promozionale..."></textarea>
+                </div>
+                
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Data Inizio *</label>
+                        <input type="date" id="startDate" required 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Data Fine *</label>
+                        <input type="date" id="endDate" required 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                    </div>
+                </div>
+                
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Premi (uno per riga)</label>
+                    <textarea id="prizes" rows="4" 
+                              class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                              placeholder="Es:&#10;🍕 Pizza Margherita Gratis&#10;💰 20% Sconto Totale&#10;🥤 Bibita Omaggio"></textarea>
+                </div>
+                
+                <div class="flex justify-end space-x-4">
+                    <button type="button" onclick="closeCreateCampaignModal()" 
+                            class="bg-gray-300 hover:bg-gray-400 text-gray-700 font-bold py-2 px-6 rounded-lg">
+                        Annulla
+                    </button>
+                    <button type="submit" 
+                            class="bg-gradient-to-r from-green-500 to-teal-600 hover:from-green-600 hover:to-teal-700 text-white font-bold py-2 px-6 rounded-lg">
+                        <i class="fas fa-plus mr-2"></i>Crea Campagna
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        console.log('📊 Campaigns page loaded');
+        
+        // Load campaigns on page load
+        document.addEventListener('DOMContentLoaded', function() {
+            loadCampaigns();
+            loadStats();
+        });
+        
+        // Load campaigns from API
+        async function loadCampaigns() {
+            try {
+                console.log('📋 Loading campaigns from API...');
+                const response = await fetch('/api/campaigns');
+                const data = await response.json();
+                
+                if (data.success && data.campaigns) {
+                    displayCampaigns(data.campaigns);
+                    console.log('✅ Loaded', data.campaigns.length, 'campaigns');
+                } else {
+                    console.error('❌ Failed to load campaigns:', data);
+                }
+            } catch (error) {
+                console.error('❌ Error loading campaigns:', error);
+            }
+        }
+        
+        // Load stats from API  
+        async function loadStats() {
+            try {
+                console.log('📊 Loading stats from API...');
+                const response = await fetch('/api/campaigns/stats');
+                const data = await response.json();
+                
+                if (data.success && data.stats) {
+                    displayStats(data.stats);
+                    console.log('✅ Loaded stats:', data.stats);
+                } else {
+                    console.error('❌ Failed to load stats:', data);
+                }
+            } catch (error) {
+                console.error('❌ Error loading stats:', error);
+            }
+        }
+        
+        // Display campaigns in the UI
+        function displayCampaigns(campaigns) {
+            // This would update the campaigns list in the UI
+            // For now we keep the static UI, but this is where you'd dynamically populate it
+            console.log('📋 Campaigns to display:', campaigns);
+        }
+        
+        // Display stats in the UI  
+        function displayStats(stats) {
+            // Update the overview statistics
+            console.log('📊 Stats to display:', stats);
+            
+            // Find and update stat elements if they exist
+            const statElements = document.querySelectorAll('.bg-white\\/10 .text-3xl');
+            if (statElements.length >= 4) {
+                statElements[0].textContent = stats.activeCampaigns;
+                statElements[1].textContent = stats.totalPlays; 
+                statElements[2].textContent = stats.totalWins;
+                statElements[3].textContent = stats.winRate + '%';
+            }
+        }
+        
+        // Show create campaign modal
+        function showCreateCampaignModal() {
+            document.getElementById('createCampaignModal').classList.remove('hidden');
+            
+            // Set default dates
+            const today = new Date().toISOString().split('T')[0];
+            const nextMonth = new Date();
+            nextMonth.setMonth(nextMonth.getMonth() + 1);
+            
+            document.getElementById('startDate').value = today;
+            document.getElementById('endDate').value = nextMonth.toISOString().split('T')[0];
+        }
+        
+        // Close create campaign modal
+        function closeCreateCampaignModal() {
+            document.getElementById('createCampaignModal').classList.add('hidden');
+            document.getElementById('campaignForm').reset();
+        }
+        
+        // Handle campaign form submission with API call
+        document.getElementById('campaignForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const submitButton = document.querySelector('button[type="submit"]');
+            const originalText = submitButton.innerHTML;
+            submitButton.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Creando...';
+            submitButton.disabled = true;
+            
+            const campaignData = {
+                name: document.getElementById('campaignName').value,
+                description: document.getElementById('campaignDescription').value,
+                startDate: document.getElementById('startDate').value,
+                endDate: document.getElementById('endDate').value
+            };
+            
+            console.log('🎯 Creating campaign:', campaignData);
+            
+            try {
+                const response = await fetch('/api/campaigns', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(campaignData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    console.log('✅ Campaign created:', result.campaign);
+                    alert('✅ Campagna creata con successo!\\n\\nNome: ' + result.campaign.name + '\\nSlug: ' + result.campaign.slug + '\\n\\nLa campagna è ora attiva!');
+                    
+                    closeCreateCampaignModal();
+                    
+                    // Reload campaigns and stats
+                    await loadCampaigns();
+                    await loadStats();
+                } else {
+                    throw new Error(result.error || 'Failed to create campaign');
+                }
+                
+            } catch (error) {
+                console.error('❌ Error creating campaign:', error);
+                alert('❌ Errore nella creazione della campagna: ' + error.message);
+            } finally {
+                submitButton.innerHTML = originalText;
+                submitButton.disabled = false;
+            }
+        });
+        
+        // Test campaign game
+        function testGame(slug) {
+            console.log('🎮 Testing campaign:', slug);
+            window.open('/play/' + slug, '_blank');
+        }
+        
+        // Edit campaign
+        function editCampaign(slug) {
+            console.log('✏️ Editing campaign:', slug);
+            alert('📝 Funzione di modifica in sviluppo\\n\\nCampagna: ' + slug + '\\n\\nPer ora puoi testare il gioco o generare il QR code.');
+        }
+        
+        // Generate QR Code with API call
+        async function generateQR(slug) {
+            console.log('📱 Generating QR for:', slug);
+            
+            // Find campaign ID from slug (this is a simplification)
+            const campaigns = [
+                { id: 1, slug: 'mario-pizza-promo' },
+                { id: 2, slug: 'weekend-special' }, 
+                { id: 3, slug: 'student-discount' },
+                { id: 4, slug: 'fitzone-iscrizioni' }
+            ];
+            
+            const campaign = campaigns.find(c => c.slug === slug);
+            if (!campaign) {
+                alert('❌ Campagna non trovata: ' + slug);
+                return;
+            }
+            
+            try {
+                // Generate QR via API
+                const qrResponse = await fetch(`/api/campaigns/${campaign.id}/qr`);
+                const qrUrl = window.location.origin + '/play/' + slug;
+                
+                if (qrResponse.ok) {
+                    console.log('✅ QR Code generated for campaign:', campaign.id);
+                }
+                
+                const qrHTML = `
+                    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+                        <div class="bg-white rounded-xl p-8 max-w-md w-full mx-4">
+                            <h3 class="text-xl font-bold mb-4">📱 QR Code - ${slug}</h3>
+                            
+                            <div class="text-center mb-4">
+                                <div class="w-48 h-48 mx-auto bg-gray-100 border-2 border-gray-300 rounded-lg flex items-center justify-center mb-4">
+                                    ${qrResponse.ok ? 
+                                        `<img src="/api/campaigns/${campaign.id}/qr" alt="QR Code" class="w-full h-full object-contain">` :
+                                        `<div class="text-center">
+                                            <i class="fas fa-qrcode text-4xl text-gray-400 mb-2"></i>
+                                            <div class="text-xs text-gray-500">QR Code per<br>${slug}</div>
+                                        </div>`
+                                    }
+                                </div>
+                                
+                                <div class="bg-gray-50 p-3 rounded-lg mb-4">
+                                    <div class="text-sm font-mono break-all">${qrUrl}</div>
+                                </div>
+                                
+                                <div class="text-xs text-gray-600 mb-4">
+                                    I clienti possono scansionare questo QR per accedere direttamente al gioco
+                                </div>
+                            </div>
+                            
+                            <div class="space-y-3">
+                                <button onclick="copyToClipboard('${qrUrl}')" class="w-full bg-blue-500 hover:bg-blue-600 text-white py-2 px-4 rounded-lg">
+                                    <i class="fas fa-copy mr-2"></i>Copia Link
+                                </button>
+                                <button onclick="testGame('${slug}')" class="w-full bg-green-500 hover:bg-green-600 text-white py-2 px-4 rounded-lg">
+                                    <i class="fas fa-play mr-2"></i>Testa Gioco
+                                </button>
+                                <button onclick="closeModal()" class="w-full bg-gray-500 hover:bg-gray-600 text-white py-2 px-4 rounded-lg">
+                                    Chiudi
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                `;
+                
+                document.body.insertAdjacentHTML('beforeend', qrHTML);
+                
+            } catch (error) {
+                console.error('❌ Error generating QR:', error);
+                alert('❌ Errore nella generazione del QR Code: ' + error.message);
+            }
+        }
+        
+        // Copy to clipboard
+        function copyToClipboard(text) {
+            navigator.clipboard.writeText(text).then(() => {
+                alert('✅ Link copiato negli appunti!\\n\\n' + text);
+            }).catch(() => {
+                prompt('Copia questo link:', text);
+            });
+        }
+        
+        // Close modal
+        function closeModal() {
+            const modal = document.querySelector('.fixed.inset-0:last-child');
+            if (modal) {
+                modal.remove();
+            }
+        }
+        
+        // Logout
+        function logout() {
+            if (confirm('Sei sicuro di voler uscire?')) {
+                localStorage.removeItem('user');
+                window.location.href = '/login';
+            }
+        }
+        
+        // Close modals on background click
+        document.addEventListener('click', function(e) {
+            if (e.target.classList.contains('fixed') && e.target.classList.contains('inset-0')) {
+                if (e.target.id === 'createCampaignModal') {
+                    closeCreateCampaignModal();
+                } else {
+                    closeModal();
+                }
+            }
+        });
+        
+        console.log('✅ Campaigns management ready');
+    </script>
+</body>
+</html>

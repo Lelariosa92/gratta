@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gratta e Vinci - Promo Pizza Settembre</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gradient-to-br from-orange-900 via-red-900 to-yellow-900 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white/10 backdrop-blur-lg shadow-lg">
+        <div class="max-w-4xl mx-auto px-4 py-4 flex items-center">
+            <div class="h-12 w-12 bg-white rounded-lg flex items-center justify-center mr-4 text-2xl">
+                🍕
+            </div>
+            <div>
+                <h1 class="text-white text-xl font-bold">Pizzeria Mario</h1>
+                <p class="text-white/80 text-sm">Promo Pizza Settembre</p>
+            </div>
+        </div>
+    </header>
+
+    <!-- Player Data Collection Modal -->
+    <div id="playerDataModal" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+        <div class="bg-white rounded-xl p-8 max-w-lg w-full mx-4">
+            <div class="text-center mb-6">
+                <div class="text-4xl mb-2">🎯</div>
+                <h3 class="text-2xl font-bold text-gray-800 mb-2">Prima di iniziare...</h3>
+                <p class="text-gray-600">Inserisci i tuoi dati per partecipare al gioco</p>
+            </div>
+            
+            <form id="playerDataForm" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div id="nameField" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Nome *</label>
+                        <input type="text" id="playerName" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                               placeholder="Il tuo nome">
+                    </div>
+                    <div id="surnameField" class="hidden">
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Cognome *</label>
+                        <input type="text" id="playerSurname" 
+                               class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                               placeholder="Il tuo cognome">
+                    </div>
+                </div>
+                
+                <div id="emailField">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Email *</label>
+                    <input type="email" id="playerEmail" required
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                           placeholder="la-tua-email@esempio.com">
+                </div>
+                
+                <div id="phoneField" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Telefono *</label>
+                    <input type="tel" id="playerPhone" 
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                           placeholder="+39 123 456 7890">
+                </div>
+                
+                <div id="ageField" class="hidden">
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Età *</label>
+                    <input type="number" id="playerAge" min="18" max="100"
+                           class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500" 
+                           placeholder="Es: 25">
+                </div>
+                
+                <div id="consentField" class="bg-gray-50 p-4 rounded-lg">
+                    <label class="flex items-start">
+                        <input type="checkbox" id="privacyConsent" required class="mt-1 mr-3">
+                        <span class="text-sm text-gray-700">
+                            Acconsento al trattamento dei miei dati personali per la partecipazione a questa promozione, 
+                            come descritto nell'informativa sulla privacy. *
+                        </span>
+                    </label>
+                </div>
+                
+                <div class="flex justify-center space-x-4 pt-4">
+                    <button type="submit" 
+                            class="bg-gradient-to-r from-green-500 to-teal-600 hover:from-green-600 hover:to-teal-700 text-white font-bold py-3 px-8 rounded-lg">
+                        <i class="fas fa-play mr-2"></i>Inizia a Giocare!
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Main Game Area -->
+    <main class="flex-1 flex items-center justify-center p-4 min-h-screen">
+        <div class="bg-white/10 backdrop-blur-lg rounded-2xl shadow-2xl p-8 text-center max-w-md w-full">
+            <!-- Game Title -->
+            <div class="mb-6">
+                <div class="text-4xl mb-2">🎫</div>
+                <h2 class="text-2xl font-bold text-white mb-2">Gratta e Vinci!</h2>
+                <p class="text-white/80">Gratta per scoprire il tuo premio</p>
+            </div>
+
+            <!-- Scratch Card -->
+            <div class="flex justify-center mb-6">
+                <div id="scratchContainer" class="relative border-4 border-yellow-400 rounded-lg" style="width: 300px; height: 200px;">
+                    <!-- Prize underneath -->
+                    <div id="prizeDisplay" class="absolute inset-0 bg-gradient-to-r from-green-400 to-blue-500 rounded-lg flex items-center justify-center">
+                        <div class="text-white text-center font-bold">
+                            <div id="prizeIcon" class="text-4xl mb-2">🎁</div>
+                            <div id="prizeName" class="text-lg font-bold">PREMIO</div>
+                            <div id="prizeDetails" class="text-sm">Gratta per scoprire!</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Scratch Canvas Overlay -->
+                    <canvas id="scratchCanvas" 
+                            width="300" 
+                            height="200" 
+                            class="absolute inset-0 cursor-crosshair rounded-lg">
+                    </canvas>
+                </div>
+            </div>
+            
+            <!-- Game Status -->
+            <div id="gameStatus" class="mb-4 p-3 bg-black/20 rounded-lg text-white text-sm">
+                <div>🎯 Status: <span id="statusText">Pronto per giocare</span></div>
+                <div id="scratchProgress" class="hidden">📊 Grattato: <span id="progressPercent">0%</span></div>
+            </div>
+            
+            <!-- Game Controls -->
+            <div class="space-y-4">
+                <button id="playBtn" 
+                        class="w-full bg-gradient-to-r from-yellow-500 to-orange-500 hover:from-yellow-600 hover:to-orange-600 text-white font-bold py-3 px-6 rounded-lg transition-all duration-200">
+                    <i class="fas fa-play mr-2"></i>Inizia a Grattare!
+                </button>
+                
+                <!-- Prize Result Section -->
+                <div id="prizeResult" class="hidden bg-white/20 rounded-lg p-4">
+                    <div class="text-center">
+                        <h3 class="text-white font-bold text-lg mb-2">🎊 Complimenti!</h3>
+                        <div id="winMessage" class="text-white font-semibold mb-3"></div>
+                        <div id="voucherCode" class="bg-black/30 text-yellow-300 font-mono text-sm px-3 py-2 rounded-lg mb-4"></div>
+                        
+                        <!-- Download Button -->
+                        <button id="downloadBtn" 
+                                class="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 px-6 rounded-lg transition-colors mb-3"
+                                onclick="downloadVoucher()">
+                            <i class="fas fa-download mr-2"></i>Scarica Voucher PDF
+                        </button>
+                        
+                        <!-- Prize Details -->
+                        <div class="text-white/80 text-xs">
+                            <p>Mostra questo voucher al momento dell'ordine</p>
+                            <p>Valido fino al 30 novembre 2024</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="newGameBtn" 
+                        class="hidden w-full bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg transition-all duration-200" 
+                        onclick="resetGame()">
+                    <i class="fas fa-redo mr-2"></i>Gioca di Nuovo
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white/10 backdrop-blur-lg py-4 mt-8">
+        <div class="max-w-4xl mx-auto px-4 text-center text-white/60 text-sm">
+            <p>🏪 Pizzeria Mario • 🎯 Via Roma 123, Milano</p>
+            <p class="mt-1">Powered by <strong>GrattaVinci Pro</strong></p>
+        </div>
+    </footer>
+
+    <script>
+        console.log('🎯 Gioco Gratta e Vinci Completo - Con API Backend');
+        
+        // Game state
+        let canvas, ctx, gameActive = false, isScratching = false;
+        let currentVoucherCode = null;
+        let currentPrize = null;
+        
+        function updateStatus(message) {
+            document.getElementById('statusText').textContent = message;
+            console.log('📋 Status:', message);
+        }
+        
+        function updateProgress(percentage) {
+            document.getElementById('progressPercent').textContent = percentage.toFixed(1) + '%';
+            if (percentage > 0) {
+                document.getElementById('scratchProgress').classList.remove('hidden');
+            }
+        }
+        
+        function initCanvas() {
+            console.log('🎨 Inizializzando canvas...');
+            
+            canvas = document.getElementById('scratchCanvas');
+            if (!canvas) {
+                console.error('❌ Canvas non trovato!');
+                return false;
+            }
+            
+            ctx = canvas.getContext('2d');
+            if (!ctx) {
+                console.error('❌ Contesto 2D non disponibile!');
+                return false;
+            }
+            
+            drawScratchSurface();
+            addEventListeners();
+            
+            console.log('✅ Canvas inizializzato correttamente');
+            return true;
+        }
+        
+        function drawScratchSurface() {
+            const gradient = ctx.createLinearGradient(0, 0, 300, 200);
+            gradient.addColorStop(0, '#E8E8E8');
+            gradient.addColorStop(0.5, '#C0C0C0');
+            gradient.addColorStop(1, '#A8A8A8');
+            
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, 300, 200);
+            
+            ctx.fillStyle = '#666';
+            ctx.font = 'bold 18px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('🎫 GRATTA QUI! 🎫', 150, 85);
+            
+            ctx.font = '14px Arial';
+            ctx.fillText('Clicca e trascina per grattare', 150, 115);
+            ctx.fillText('Scopri il tuo premio!', 150, 135);
+        }
+        
+        function addEventListeners() {
+            // Mouse events
+            canvas.addEventListener('mousedown', handleStart);
+            canvas.addEventListener('mousemove', handleMove);
+            canvas.addEventListener('mouseup', handleEnd);
+            canvas.addEventListener('mouseleave', handleEnd);
+            
+            // Touch events
+            canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
+            canvas.addEventListener('touchmove', handleTouchMove, { passive: false });
+            canvas.addEventListener('touchend', handleEnd, { passive: false });
+        }
+        
+        function handleStart(e) {
+            if (!gameActive) return;
+            isScratching = true;
+            doScratch(e);
+        }
+        
+        function handleMove(e) {
+            if (!gameActive || !isScratching) return;
+            doScratch(e);
+        }
+        
+        function handleEnd() {
+            isScratching = false;
+        }
+        
+        function handleTouchStart(e) {
+            if (!gameActive) return;
+            e.preventDefault();
+            isScratching = true;
+            const touch = e.touches[0];
+            doScratch(touch);
+        }
+        
+        function handleTouchMove(e) {
+            if (!gameActive || !isScratching) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            doScratch(touch);
+        }
+        
+        function doScratch(e) {
+            const rect = canvas.getBoundingClientRect();
+            const x = (e.clientX - rect.left) * (canvas.width / rect.width);
+            const y = (e.clientY - rect.top) * (canvas.height / rect.height);
+            
+            ctx.globalCompositeOperation = 'destination-out';
+            ctx.beginPath();
+            ctx.arc(x, y, 25, 0, 2 * Math.PI);
+            ctx.fill();
+            
+            checkProgress();
+        }
+        
+        function checkProgress() {
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const pixels = imageData.data;
+            
+            let transparentPixels = 0;
+            const totalPixels = canvas.width * canvas.height;
+            
+            for (let i = 3; i < pixels.length; i += 4) {
+                if (pixels[i] === 0) {
+                    transparentPixels++;
+                }
+            }
+            
+            const percentage = (transparentPixels / totalPixels) * 100;
+            updateProgress(percentage);
+            
+            if (percentage > 30) {
+                handleWin(percentage);
+            }
+        }
+        
+        async function handleWin(percentage) {
+            console.log('🎊 VITTORIA! Area grattata:', percentage.toFixed(1) + '%');
+            gameActive = false;
+            
+            updateStatus('Generando il tuo voucher...');
+            
+            try {
+                // Call backend API to generate voucher
+                const response = await fetch('/api/game/session', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        campaign_id: 1,
+                        player_fingerprint: 'fp-' + Date.now() + '-' + Math.random().toString(36).substring(7),
+                        won: true,
+                        player_info: playerData
+                    })
+                });
+                
+                if (!response.ok) {
+                    throw new Error('Errore API: ' + response.status);
+                }
+                
+                const result = await response.json();
+                console.log('🎯 Risposta API:', result);
+                
+                if (result.success && result.session && result.session.voucher) {
+                    currentVoucherCode = result.session.voucher.code;
+                    currentPrize = result.session.voucher.prize;
+                    
+                    console.log('✅ Voucher ricevuto:', currentVoucherCode);
+                    console.log('🎁 Premio:', currentPrize.name);
+                    
+                    showPrizeResult(currentPrize);
+                    updateStatus('Hai vinto! Scarica il tuo voucher');
+                    
+                } else {
+                    throw new Error('Risposta API non valida');
+                }
+                
+            } catch (error) {
+                console.error('❌ Errore generazione voucher:', error);
+                
+                // Fallback per errori API
+                currentPrize = {
+                    icon: '🍕',
+                    name: 'Pizza Margherita Gratis',
+                    details: 'Una pizza Margherita gratuita'
+                };
+                currentVoucherCode = 'MARIO-' + Date.now().toString().slice(-8);
+                
+                showPrizeResult(currentPrize);
+                updateStatus('Hai vinto! (modalità offline)');
+                
+                alert('Si è verificato un problema con il server, ma hai comunque vinto! Il voucher è stato generato in modalità offline.');
+            }
+        }
+        
+        function showPrizeResult(prize) {
+            // Update prize display
+            const prizeColors = {
+                '🍕': 'from-red-400 to-orange-500',
+                '💰': 'from-green-400 to-blue-500', 
+                '🥤': 'from-blue-400 to-purple-500',
+                '🍰': 'from-pink-400 to-rose-500'
+            };
+            
+            const color = prizeColors[prize.icon] || 'from-green-400 to-blue-500';
+            const prizeDisplay = document.getElementById('prizeDisplay');
+            prizeDisplay.className = `absolute inset-0 bg-gradient-to-r ${color} rounded-lg flex items-center justify-center`;
+            
+            document.getElementById('prizeIcon').textContent = prize.icon;
+            document.getElementById('prizeName').textContent = prize.name;
+            document.getElementById('prizeDetails').textContent = prize.details;
+            
+            // Show result section
+            document.getElementById('winMessage').textContent = `Hai vinto: ${prize.name}!`;
+            document.getElementById('voucherCode').textContent = `Codice: ${currentVoucherCode}`;
+            document.getElementById('prizeResult').classList.remove('hidden');
+            
+            // Update buttons
+            document.getElementById('playBtn').innerHTML = '🎊 Hai Vinto!';
+            document.getElementById('playBtn').disabled = true;
+            document.getElementById('newGameBtn').classList.remove('hidden');
+            
+            // Celebration
+            setTimeout(() => {
+                if (window.confirm(`🎊 CONGRATULAZIONI!\n\nHai vinto: ${prize.name}\nCodice voucher: ${currentVoucherCode}\n\nVuoi scaricare il voucher PDF ora?`)) {
+                    downloadVoucher();
+                }
+            }, 1000);
+        }
+        
+        // Voucher download with real API
+        window.downloadVoucher = async function() {
+            if (!currentVoucherCode) {
+                alert('Errore: Nessun voucher disponibile');
+                return;
+            }
+            
+            console.log('📄 Scaricando voucher:', currentVoucherCode);
+            
+            try {
+                const downloadBtn = document.getElementById('downloadBtn');
+                const originalText = downloadBtn.innerHTML;
+                downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Scaricando...';
+                downloadBtn.disabled = true;
+                
+                // Call real API for PDF download
+                const response = await fetch(`/api/voucher/pdf/${currentVoucherCode}`);
+                
+                if (!response.ok) {
+                    throw new Error('Errore download: ' + response.status);
+                }
+                
+                // Download the file
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = `voucher_${currentVoucherCode}.html`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+                
+                // Update button
+                downloadBtn.innerHTML = '<i class="fas fa-check mr-2"></i>Scaricato!';
+                downloadBtn.classList.replace('bg-green-600', 'bg-green-800');
+                
+                console.log('✅ Voucher scaricato con successo');
+                
+                setTimeout(() => {
+                    alert('🎊 Voucher scaricato!\n\nApri il file HTML per visualizzare e stampare il voucher.\nMostralo in pizzeria per ottenere il premio!');
+                }, 500);
+                
+            } catch (error) {
+                console.error('❌ Errore download:', error);
+                alert('Errore durante il download del voucher. Riprova più tardi.');
+                
+                // Reset button
+                const downloadBtn = document.getElementById('downloadBtn');
+                downloadBtn.innerHTML = '<i class="fas fa-download mr-2"></i>Scarica Voucher PDF';
+                downloadBtn.disabled = false;
+            }
+        }
+        
+        function startGame() {
+            console.log('🎮 Iniziando nuovo gioco...');
+            gameActive = true;
+            
+            document.getElementById('playBtn').innerHTML = '<i class="fas fa-hand-pointer mr-2"></i>Gratta il canvas sopra!';
+            document.getElementById('playBtn').disabled = true;
+            
+            ctx.globalCompositeOperation = 'source-over';
+            drawScratchSurface();
+            updateProgress(0);
+            updateStatus('Gratta per scoprire il tuo premio!');
+        }
+        
+        function resetGame() {
+            console.log('🔄 Reset gioco...');
+            
+            gameActive = false;
+            isScratching = false;
+            currentVoucherCode = null;
+            currentPrize = null;
+            
+            // Reset UI
+            document.getElementById('prizeResult').classList.add('hidden');
+            document.getElementById('newGameBtn').classList.add('hidden');
+            document.getElementById('scratchProgress').classList.add('hidden');
+            
+            document.getElementById('playBtn').innerHTML = '<i class="fas fa-play mr-2"></i>Inizia a Grattare!';
+            document.getElementById('playBtn').disabled = false;
+            
+            // Reset canvas and prize display
+            ctx.globalCompositeOperation = 'source-over';
+            drawScratchSurface();
+            
+            const prizeDisplay = document.getElementById('prizeDisplay');
+            prizeDisplay.className = 'absolute inset-0 bg-gradient-to-r from-green-400 to-blue-500 rounded-lg flex items-center justify-center';
+            
+            document.getElementById('prizeIcon').textContent = '🎁';
+            document.getElementById('prizeName').textContent = 'PREMIO';
+            document.getElementById('prizeDetails').textContent = 'Gratta per scoprire!';
+            
+            updateStatus('Pronto per giocare');
+            updateProgress(0);
+        }
+        
+        // Player data storage
+        let playerData = null;
+        
+        // Get campaign slug from URL
+        function getCampaignSlug() {
+            const path = window.location.pathname;
+            const matches = path.match(/\/play\/(.+)/);
+            return matches ? matches[1] : null;
+        }
+        
+        // Configure player data fields based on campaign requirements
+        async function configurePlayerDataFields() {
+            const slug = getCampaignSlug();
+            if (!slug) {
+                console.error('❌ No campaign slug found in URL');
+                return;
+            }
+            
+            try {
+                console.log('⚙️ Loading campaign config for:', slug);
+                const response = await fetch(`/api/campaigns/config/${slug}`);
+                const data = await response.json();
+                
+                if (data.success && data.campaign && data.campaign.playerDataFields) {
+                    const config = data.campaign.playerDataFields;
+                    console.log('📋 Campaign config loaded:', config);
+                    
+                    // Configure fields based on campaign requirements
+                    if (config.requireName) {
+                        document.getElementById('nameField').classList.remove('hidden');
+                        document.getElementById('surnameField').classList.remove('hidden');
+                        document.getElementById('playerName').required = true;
+                        document.getElementById('playerSurname').required = true;
+                    }
+                    
+                    if (config.requirePhone) {
+                        document.getElementById('phoneField').classList.remove('hidden');
+                        document.getElementById('playerPhone').required = true;
+                    }
+                    
+                    if (config.requireAge) {
+                        document.getElementById('ageField').classList.remove('hidden');
+                        document.getElementById('playerAge').required = true;
+                    }
+                    
+                    // Email and consent are always required by default in HTML
+                    
+                    console.log('✅ Player data fields configured for campaign:', data.campaign.name);
+                } else {
+                    throw new Error('Invalid campaign config response');
+                }
+            } catch (error) {
+                console.error('❌ Error loading campaign config:', error);
+                // Fallback: show only email and consent (defaults)
+                console.log('📋 Using fallback configuration (email + consent only)');
+            }
+        }
+        
+        // Handle player data form submission
+        document.getElementById('playerDataForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            // Collect player data
+            playerData = {
+                email: document.getElementById('playerEmail').value,
+                name: document.getElementById('playerName').value || null,
+                surname: document.getElementById('playerSurname').value || null,
+                phone: document.getElementById('playerPhone').value || null,
+                age: document.getElementById('playerAge').value || null,
+                privacyConsent: document.getElementById('privacyConsent').checked,
+                timestamp: new Date().toISOString()
+            };
+            
+            console.log('👤 Player data collected:', playerData);
+            
+            // Hide modal and start game
+            document.getElementById('playerDataModal').classList.add('hidden');
+            
+            // Initialize game after data collection
+            if (initCanvas()) {
+                document.getElementById('playBtn').addEventListener('click', startGame);
+                updateStatus('Tutto pronto! Clicca per iniziare');
+                console.log('✅ Gioco inizializzato con dati giocatore!');
+            } else {
+                updateStatus('❌ Errore inizializzazione');
+                console.error('❌ Inizializzazione fallita');
+            }
+        });
+        
+        // Initialize game
+        document.addEventListener('DOMContentLoaded', async function() {
+            console.log('📋 DOM caricato, configurando raccolta dati...');
+            
+            // Configure which fields to show based on campaign
+            await configurePlayerDataFields();
+            
+            // Show player data modal first
+            console.log('📝 Mostrando modal raccolta dati...');
+        });
+    </script>
+</body>
+</html>

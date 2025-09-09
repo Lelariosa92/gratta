@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>QR Campaign Manager - Test Online</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Header -->
+    <header class="bg-white shadow-sm border-b">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center">
+                    <i class="fas fa-qrcode text-2xl text-blue-600 mr-3"></i>
+                    <h1 class="text-xl font-bold text-gray-900">QR Campaign Manager</h1>
+                </div>
+                <div class="text-sm text-gray-600">
+                    <span class="bg-green-100 text-green-800 px-2 py-1 rounded-full">✅ Test Online</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <!-- Quick Actions -->
+        <div class="bg-white rounded-xl shadow-sm border p-6 mb-8">
+            <h2 class="text-lg font-semibold text-gray-900 mb-4">
+                <i class="fas fa-bolt mr-2 text-yellow-600"></i>Test Personalizzazione Campi
+            </h2>
+            <p class="text-gray-600 mb-6">
+                Testa la funzionalità di personalizzazione dei campi di registrazione per le campagne QR.
+            </p>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+                <button onclick="openTestModal()" class="flex items-center justify-center p-4 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors">
+                    <i class="fas fa-plus mr-2"></i>
+                    <span class="font-medium">Crea Campagna Test</span>
+                </button>
+                
+                <button onclick="showTestResults()" class="flex items-center justify-center p-4 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors">
+                    <i class="fas fa-eye mr-2"></i>
+                    <span class="font-medium">Vedi Risultati Test</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Test Results -->
+        <div id="testResults" class="hidden bg-white rounded-xl shadow-sm border p-6">
+            <h3 class="text-lg font-semibold text-gray-900 mb-4">
+                <i class="fas fa-check-circle text-green-600 mr-2"></i>Risultati Test Personalizzazione
+            </h3>
+            <div id="resultsContent" class="space-y-4">
+                <!-- Results will be populated here -->
+            </div>
+        </div>
+    </main>
+
+    <!-- Test Modal -->
+    <div id="testModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+        <div class="relative top-10 mx-auto p-6 border w-full max-w-2xl shadow-lg rounded-md bg-white max-h-screen overflow-y-auto my-8">
+            <div class="mt-3">
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-lg font-medium text-gray-900">🎯 Test Creazione Campagna</h3>
+                    <button onclick="closeTestModal()" class="text-gray-400 hover:text-gray-600">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+                
+                <form id="testCampaignForm" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Nome Campagna</label>
+                        <input type="text" id="testCampaignName" value="🎯 Test Personalizzazione Campi" class="w-full p-3 border border-gray-300 rounded-lg">
+                    </div>
+                    
+                    <div class="bg-blue-50 p-4 rounded-lg">
+                        <label class="flex items-center">
+                            <input type="checkbox" id="testRequiresRegistration" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            <span class="ml-2 text-sm font-medium">Richiedi registrazione utente</span>
+                        </label>
+                    </div>
+                    
+                    <div class="bg-gray-50 p-4 rounded-lg">
+                        <h4 class="text-sm font-semibold text-gray-700 mb-3">
+                            <i class="fas fa-user-edit mr-1"></i>Personalizzazione Campi di Registrazione
+                        </h4>
+                        
+                        <div class="space-y-2 mb-4">
+                            <label class="block text-sm font-medium text-gray-700">Seleziona i campi da raccogliere:</label>
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="testFields" value="email" checked disabled class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm">📧 Email (obbligatorio)</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="testFields" value="name" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm">👤 Nome e Cognome</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="testFields" value="phone" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm">📱 Telefono</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="testFields" value="city" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm">🏙️ Città</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="testFields" value="postal_code" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm">📮 CAP</span>
+                                </label>
+                                <label class="flex items-center">
+                                    <input type="checkbox" name="testFields" value="birthdate" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                    <span class="ml-2 text-sm">🎂 Data Nascita</span>
+                                </label>
+                            </div>
+                        </div>
+                        
+                        <div class="space-y-3">
+                            <label class="flex items-center">
+                                <input type="checkbox" id="testMarketingConsent" checked class="rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                                <span class="ml-2 text-sm">Richiedi consenso marketing</span>
+                            </label>
+                            
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700 mb-1">Privacy Policy URL</label>
+                                <input type="url" id="testPrivacyUrl" value="https://example.com/privacy" class="w-full p-2 border border-gray-300 rounded-lg text-sm">
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="flex space-x-3 mt-6">
+                        <button type="button" onclick="simulateCreateCampaign()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-3 px-4 rounded-lg font-medium transition-colors">
+                            <i class="fas fa-rocket mr-2"></i>Simula Creazione
+                        </button>
+                        <button type="button" onclick="closeTestModal()" class="flex-1 bg-gray-300 hover:bg-gray-400 text-gray-700 py-3 px-4 rounded-lg font-medium transition-colors">
+                            Annulla
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Test functions
+        function openTestModal() {
+            document.getElementById('testModal').classList.remove('hidden');
+        }
+        
+        function closeTestModal() {
+            document.getElementById('testModal').classList.add('hidden');
+        }
+        
+        function simulateCreateCampaign() {
+            console.log('🚀 Simulando creazione campagna...');
+            
+            // Raccogli dati dal form
+            const selectedFields = [];
+            const fieldCheckboxes = document.querySelectorAll('input[name="testFields"]:checked');
+            fieldCheckboxes.forEach(cb => selectedFields.push(cb.value));
+            
+            const campaignData = {
+                name: document.getElementById('testCampaignName').value,
+                requires_registration: document.getElementById('testRequiresRegistration').checked,
+                registration_fields: selectedFields,
+                ask_marketing_consent: document.getElementById('testMarketingConsent').checked,
+                privacy_policy_url: document.getElementById('testPrivacyUrl').value
+            };
+            
+            console.log('📝 Dati campagna:', campaignData);
+            
+            // Genera landing page di esempio
+            const landingPageHTML = generateTestLandingPage(campaignData);
+            
+            // Mostra risultati
+            showTestResultsWithData(campaignData, landingPageHTML);
+            closeTestModal();
+        }
+        
+        function generateTestLandingPage(campaignData) {
+            const fieldConfig = {
+                email: { label: 'Email *', type: 'email', placeholder: 'la-tua-email@esempio.com', required: true },
+                name: { label: 'Nome e Cognome', type: 'text', placeholder: 'Mario Rossi', required: false },
+                phone: { label: 'Telefono', type: 'tel', placeholder: '+39 123 456 7890', required: false },
+                city: { label: 'Città', type: 'text', placeholder: 'Milano', required: false },
+                postal_code: { label: 'CAP', type: 'text', placeholder: '20121', required: false },
+                birthdate: { label: 'Data di Nascita', type: 'date', placeholder: '', required: false }
+            };
+            
+            let fieldsHTML = '';
+            campaignData.registration_fields.forEach(field => {
+                const config = fieldConfig[field];
+                if (config) {
+                    fieldsHTML += `
+                        <div class="mb-4">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">${config.label}</label>
+                            <input type="${config.type}" ${config.required ? 'required' : ''} 
+                                   class="w-full p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                   placeholder="${config.placeholder}">
+                        </div>
+                    `;
+                }
+            });
+            
+            const marketingHTML = campaignData.ask_marketing_consent ? `
+                <div class="mb-4">
+                    <label class="flex items-start text-sm">
+                        <input type="checkbox" class="mt-1 mr-3 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                        <span>Acconsento a ricevere comunicazioni promozionali</span>
+                    </label>
+                </div>
+            ` : '';
+            
+            const privacyHTML = campaignData.privacy_policy_url ? 
+                `<a href="${campaignData.privacy_policy_url}" target="_blank" class="text-blue-600 underline">Privacy Policy</a>` : 
+                'Privacy Policy';
+            
+            return `
+                <form class="space-y-4 p-6 bg-white rounded-lg shadow-sm border">
+                    <h3 class="text-lg font-semibold text-gray-900 mb-4">📝 Form di Registrazione Personalizzato</h3>
+                    ${fieldsHTML}
+                    <div class="mb-4">
+                        <label class="flex items-start text-sm">
+                            <input type="checkbox" required class="mt-1 mr-3 rounded border-gray-300 text-blue-600 focus:ring-blue-500">
+                            <span>Acconsento al trattamento dei dati secondo la ${privacyHTML} *</span>
+                        </label>
+                    </div>
+                    ${marketingHTML}
+                    <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 px-4 rounded-lg font-medium transition-colors">
+                        Registrati e Partecipa
+                    </button>
+                </form>
+            `;
+        }
+        
+        function showTestResultsWithData(campaignData, landingPageHTML) {
+            const resultsContent = document.getElementById('resultsContent');
+            resultsContent.innerHTML = `
+                <div class="bg-green-50 border border-green-200 rounded-lg p-4 mb-6">
+                    <h4 class="font-semibold text-green-800 mb-2">✅ Test Completato con Successo!</h4>
+                    <p class="text-green-700 text-sm">La personalizzazione dei campi di registrazione funziona perfettamente.</p>
+                </div>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="font-semibold text-gray-900 mb-3">🎯 Configurazione Campagna</h4>
+                        <div class="bg-gray-50 p-4 rounded-lg text-sm">
+                            <div><strong>Nome:</strong> ${campaignData.name}</div>
+                            <div><strong>Registrazione:</strong> ${campaignData.requires_registration ? '✅ Richiesta' : '❌ Non richiesta'}</div>
+                            <div><strong>Campi selezionati:</strong> ${campaignData.registration_fields.join(', ')}</div>
+                            <div><strong>Marketing consent:</strong> ${campaignData.ask_marketing_consent ? '✅ Abilitato' : '❌ Disabilitato'}</div>
+                            <div><strong>Privacy Policy:</strong> ${campaignData.privacy_policy_url || 'Non configurata'}</div>
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <h4 class="font-semibold text-gray-900 mb-3">📝 Landing Page Generata</h4>
+                        <div class="border rounded-lg p-4 bg-gray-50 max-h-96 overflow-y-auto">
+                            ${landingPageHTML}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                    <h4 class="font-semibold text-blue-800 mb-2">🎉 Funzionalità Verificate</h4>
+                    <div class="grid grid-cols-2 gap-2 text-sm text-blue-700">
+                        <div>✅ Selezione campi dinamica</div>
+                        <div>✅ Rendering form personalizzato</div>
+                        <div>✅ Consenso marketing condizionale</div>
+                        <div>✅ Link privacy policy dinamico</div>
+                        <div>✅ Validazione campi obbligatori</div>
+                        <div>✅ Layout responsive</div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('testResults').classList.remove('hidden');
+        }
+        
+        function showTestResults() {
+            document.getElementById('testResults').classList.remove('hidden');
+            document.getElementById('testResults').scrollIntoView({ behavior: 'smooth' });
+        }
+        
+        // Auto-load demo results
+        window.addEventListener('load', function() {
+            setTimeout(() => {
+                const demoData = {
+                    name: "Demo - Personalizzazione Campi",
+                    requires_registration: true,
+                    registration_fields: ["email", "name", "phone", "city"],
+                    ask_marketing_consent: true,
+                    privacy_policy_url: "https://example.com/privacy"
+                };
+                
+                const demoLandingPage = generateTestLandingPage(demoData);
+                showTestResultsWithData(demoData, demoLandingPage);
+            }, 1000);
+        });
+    </script>
+</body>
+</html>

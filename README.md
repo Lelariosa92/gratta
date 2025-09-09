@@ -1,346 +1,169 @@
-# 🎯 GrattaVinci Pro - Piattaforma SaaS B2B2C
+# 🎯 GrattaVinci Pro - Sistema Completo di Gestione Campagne
 
-## 📋 Panoramica Progetto
+Sistema completo per la gestione di campagne promozionali con gratta e vinci digitali, generazione QR code, raccolta dati utenti e download voucher.
 
-**GrattaVinci Pro** è una piattaforma SaaS completa per la generazione automatica di campagne promozionali "Gratta e Vinci" per **tutte le categorie commerciali**. Sistema multi-livello: **Super Admin** (gestione piattaforma), **Clienti Commerciali** (ristoranti, negozi, palestre), **End Users** (consumatori finali).
+## 🚀 Caratteristiche Principali
 
-## 🌐 URLs di Accesso
+### ✨ **Gestione Campagne**
+- **Creazione dinamica**: Crea nuove campagne con configurazione personalizzata
+- **Campi dati configurabili**: Scegli quali dati raccogliere (nome, email, telefono, età)
+- **QR Code automatici**: Generazione automatica di QR code reali per ogni campagna
+- **Statistiche real-time**: Monitoraggio partecipazioni e vincite in tempo reale
 
-- **🚀 Demo Live**: https://3000-ibkn3dwny88xeybvzzppx-6532622b.e2b.dev
-- **👑 Super Admin Dashboard**: `/admin` ✅ FUNZIONANTE
-- **🏪 Dashboard Cliente**: `/dashboard` ✅ FUNZIONANTE + 🎨 LOGO DINAMICO + 🎫 VOUCHER SYSTEM
-- **🧪 Demo Logo System**: `/demo-logo` ✅ TEST COMPLETO
-- **🎮 Landing Page Gioco**: `/play/:slug` (In sviluppo)
-- **🎮 Test Game Voucher**: `/test-game` ✅ FUNZIONANTE
-- **🔐 API Auth**: `/api/auth/*` ✅ FUNZIONANTE
-- **⚙️ API Admin**: `/api/admin/*` ✅ FUNZIONANTE
-- **👤 API Profile**: `/api/client/:id/profile` ✅ FUNZIONANTE
-- **🎫 API Voucher**: `/api/vouchers`, `/api/voucher/:code/pdf`, `/api/voucher/verify` ✅ FUNZIONANTE
+### 🎮 **Gioco Gratta e Vinci**
+- **Canvas HTML5**: Esperienza di gioco realistica con HTML5 Canvas
+- **Raccolta dati dinamica**: Form che si adatta alla configurazione della campagna
+- **Sistema premi**: 4 tipi di premi con probabilità configurabili
+- **Voucher unici**: Generazione automatica di codici voucher univoci
 
-## 🔑 Account Demo
-
-### Super Admin
-- **Email**: `admin@grattavinci.pro`
-- **Password**: `admin123`
-- **Accesso**: Dashboard completo gestione clienti e analytics
-
-### Clienti Commerciali
-| Categoria | Email | Password | Descrizione |
-|-----------|-------|----------|-------------|
-| 🍕 Pizzeria | `mario@pizzeria.com` | `demo123` | Pizzeria Mario - Milano |
-| 💇 Parrucchiere | `laura@salone.com` | `demo123` | Salone Bellezza Laura |
-| 💪 Palestra | `info@fitzone.com` | `demo123` | FitZone Gym |
-| 🛍️ Negozio | `shop@fashion.com` | `demo123` | Fashion Store Milano |
-| ☕ Bar | `info@caffecentral.com` | `demo123` | Caffè Central |
-
-## 🏗️ Architettura Sistema
-
-### **LIVELLO 1: Super Admin Dashboard**
-- ✅ **Gestione Clienti Commerciali**: CRUD completo con statistiche
-- ✅ **Analytics Globali**: Overview piattaforma, metriche performance
-- ✅ **Configurazioni Sistema**: Settings piattaforma
-- ⏳ **Billing & Subscriptions**: In sviluppo
-
-### **LIVELLO 2: Dashboard Cliente Commerciale**
-- ✅ **Dashboard Overview**: Statistiche campagne, quick actions
-- ✅ **Visualizzazione Campagne**: Tabella con dettagli e azioni
-- ✅ **Sistema Logo Dinamico**: Caricamento automatico logo per ogni cliente
-- ✅ **Mock Data System**: Dati demo per sviluppo senza database
-- ✅ **API Profile Cliente**: Endpoint per dati business e branding
-- ✅ **Dashboard Voucher**: Sistema completo gestione buoni premio con download PDF e verifica
-- ⏳ **Creazione Campagne**: Wizard step-by-step (pulsante ready)
-- ⏳ **Configurazione Premi**: Probabilità, quantità, scadenze
-- ⏳ **Generazione Assets**: Video spot + QR code + PDF A4
-- ⏳ **Analytics Campagne**: ROI, conversioni, geographic
-
-### **LIVELLO 3: End Users (Consumatori)**
-- ⏳ **Landing Page QR**: Gioco gratta e vinci interattivo
-- ⏳ **Sistema Anti-Frode**: IP tracking, device fingerprinting
-- ⏳ **Gestione Premi**: Codici riscatto, validazione
-
-## 🗄️ Database Schema (Multi-Tenant)
-
-### Tabelle Principali
-- **`super_admins`**: Amministratori piattaforma
-- **`commercial_clients`**: Clienti business con configurazioni
-- **`campaigns`**: Campagne promozionali per cliente
-- **`campaign_prizes`**: Premi configurabili per campagna
-- **`game_sessions`**: Sessioni di gioco con anti-frode
-- **`business_templates`**: Template design per categoria
-
-### Dati Demo Precaricati
-- **5 Clienti Commerciali** (diverse categorie)
-- **3 Campagne Attive** con premi configurati
-- **Template Design** per 12+ categorie business
-- **Sessioni di Gioco** simulate con analytics
+### 📱 **Funzionalità Avanzate**
+- **QR Code reali**: SVG e PNG scaricabili per stampa e condivisione
+- **PDF Voucher**: Download automatico di voucher professionali in formato PDF
+- **GDPR Compliant**: Gestione consensi privacy obbligatori
+- **Responsive Design**: Interfaccia ottimizzata per desktop e mobile
 
 ## 🛠️ Stack Tecnologico
 
-### **Backend (Edge Computing)**
-- **Hono Framework**: Lightweight web framework
-- **Cloudflare Workers**: Edge runtime deployment
-- **Cloudflare D1**: SQLite database globalmente distribuito
-- **TypeScript**: Type safety e developer experience
+- **Backend**: Hono Framework (Cloudflare Workers)
+- **Frontend**: HTML5 + Tailwind CSS + Vanilla JavaScript  
+- **QR Code**: Libreria qrcode per generazione dinamica
+- **Deploy**: Cloudflare Pages
+- **Storage**: In-memory (espandibile a Cloudflare D1)
 
-### **Frontend**
-- **Server-Side Rendering**: HTML nativo con Hono
-- **Tailwind CSS**: Utility-first styling framework
-- **Vanilla JavaScript**: Dashboard interattive e game engine
-- **Chart.js**: Grafici e analytics visualizations
+## 📁 Struttura Progetto
 
-### **Autenticazione & Sicurezza**
-- **JWT Tokens**: Autenticazione stateless
-- **Bcrypt**: Password hashing sicuro
-- **Anti-Fraud Engine**: IP/Device tracking
-- **CORS**: Cross-origin resource sharing
+```
+webapp/
+├── src/
+│   └── index.tsx              # Main Hono application
+├── public/
+│   └── static/                # Static assets (opzionale)
+├── package.json               # Dependencies e scripts
+├── wrangler.jsonc            # Configurazione Cloudflare
+├── vite.config.ts            # Configurazione Vite
+└── README.md                 # Documentazione
+```
 
-## 📊 Funzionalità Implementate
+## 🚦 URLs Disponibili
 
-### ✅ **Sistema Autenticazione 3 Livelli**
-- ✅ Login multi-ruolo (Super Admin / Cliente Commerciale)
-- ✅ JWT token management con Web Crypto API
-- ✅ Middleware di autorizzazione per API routes
-- ✅ Password hashing e validazione sicura
-- ✅ Mock data fallback per sviluppo locale
-- ✅ Auto-redirect dopo login basato su ruolo
+### **Pagine Principali**
+- `/` - **Login**: Accesso sistema con ruoli admin/user
+- `/dashboard` - **Dashboard**: Panoramica generale del sistema
+- `/campaigns` - **Gestione Campagne**: Creazione e gestione campagne
 
-### ✅ **Sistema Voucher Completo**
-- ✅ Dashboard voucher con statistiche in tempo reale
-- ✅ Lista voucher con stati (attivo/utilizzato/scaduto)
-- ✅ Download PDF personalizzati con codici univoci
-- ✅ Sistema verifica voucher con modal interattiva
-- ✅ Utilizzo voucher con tracking completo
-- ✅ API endpoints per gestione completa voucher
-- ✅ Mock data per testing senza database
+### **Gioco**
+- `/play/{slug}` - **Gratta e Vinci**: Gioco per la campagna specifica
+  - Esempio: `/play/mario-pizza-promo`
+  - Esempio: `/play/weekend-special`
 
-### ✅ **Super Admin Dashboard**
-- Overview generale con KPI piattaforma
-- Gestione clienti commerciali (CRUD)
-- Statistiche in tempo reale per cliente
-- Charts interattivi (categorie, trends)
+### **API Endpoints**
+- `POST /api/campaigns` - Creazione nuove campagne
+- `GET /api/campaigns` - Lista tutte le campagne
+- `GET /api/campaigns/stats` - Statistiche aggregate
+- `GET /api/campaigns/config/{slug}` - Configurazione campagna specifica
+- `GET /api/campaigns/{id}/qr` - QR Code SVG
+- `GET /api/campaigns/{id}/qr.png` - QR Code PNG
+- `POST /api/game/session` - Avvio sessione di gioco
+- `GET /api/voucher/pdf/{code}` - Download voucher PDF
 
-### ✅ **Database Multi-Tenant**
-- Schema complesso per gestione B2B2C
-- Migrazioni SQL strutturate
-- Seed data per testing e demo
-- Anti-fraud tracking system
+## 🎯 Campagne di Esempio
 
-### ✅ **API RESTful Complete**
-- Autenticazione endpoints (`/api/auth/*`)
-- Admin management endpoints (`/api/admin/*`)
-- Validazione input con Zod schemas
-- Error handling strutturato
+Il sistema include 3 campagne preconfigurate:
 
-## 🎨 Template System per Categorie
+### **1. Promo Pizza Settembre** (`mario-pizza-promo`)
+- **Campi richiesti**: Nome, Email, Telefono
+- **Premi**: Pizza gratis, sconto 20%, bibita omaggio, dessert
+- **Stato**: Attiva
 
-### Template Business Predefiniti
-| Categoria | Colori Primari | Font | Animazioni |
-|-----------|----------------|------|------------|
-| Ristorante/Pizzeria | Rosso/Oro | Playfair Display | `food_sparkle_entrance` |
-| Parrucchiere/Estetica | Nero/Oro | Cormorant Garamond | `scissors_golden_sparkle` |
-| Palestra/Fitness | Arancione/Nero | Oswald | `energy_burst_entrance` |
-| Negozio/Retail | Blu/Oro | Montserrat | `shopping_bag_bounce` |
-| Bar/Pub | Marrone/Oro | Bebas Neue | `beer_mug_foam_rise` |
-| Farmacia | Turchese/Bianco | Source Sans Pro | `cross_medical_pulse` |
-| Ottica | Blu Navy/Oro | Roboto | `glasses_reflection` |
+### **2. Offerta Weekend** (`weekend-special`)  
+- **Campi richiesti**: Nome, Email, Età
+- **Focus**: Promozioni weekend
+- **Stato**: Attiva
 
-## 🚀 Guide di Utilizzo
+### **3. Promo Studenti** (`student-discount`)
+- **Campi richiesti**: Solo Email
+- **Focus**: Sconti studenti
+- **Stato**: Inattiva
 
-### Per Super Admin
-1. **Login**: Usa `admin@grattavinci.pro` / `admin123`
-2. **Dashboard**: Visualizza KPI globali e trends
-3. **Gestione Clienti**: Aggiungi/modifica clienti commerciali
-4. **Analytics**: Monitora performance per categoria
-5. **Configurazioni**: Gestisci settings di sistema
+## 🎲 Sistema Premi
 
-### Per Cliente Commerciale
-1. **Login**: Usa uno degli account demo disponibili
-2. **Dashboard**: Visualizza le tue campagne attive
-3. **Crea Campagna**: *(In sviluppo)* Wizard configurazione
-4. **Genera Assets**: *(In sviluppo)* Video + QR + PDF
-5. **Analytics**: *(In sviluppo)* ROI e metriche campagna
+| Premio | Icona | Probabilità | Dettagli |
+|--------|-------|-------------|----------|
+| Pizza Margherita Gratis | 🍕 | 15% | Una pizza Margherita gratuita |
+| 20% Sconto Totale | 💰 | 25% | 20% di sconto su tutto l'ordine |
+| Bibita Omaggio | 🥤 | 30% | Una bibita gratuita a scelta |
+| Dessert Gratis | 🍰 | 20% | Un dessert della casa |
 
-## 🎯 Funzionalità in Sviluppo
+## ⚙️ Configurazione Campi Dati
 
-### 📋 **Prossimi Milestone**
+Ogni campagna può richiedere diversi tipi di dati:
 
-#### **Dashboard Cliente Commerciale**
-- Wizard creazione campagne step-by-step
-- Configurazione premi (nome, probabilità, quantità)
-- Upload logo aziendale e personalizzazione
-- Generazione automatica QR codes dinamici
+- ✅ **Email**: Sempre obbligatoria
+- ☑️ **Nome/Cognome**: Configurabile
+- ☑️ **Telefono**: Configurabile  
+- ☑️ **Età**: Configurabile
+- ✅ **Consenso Privacy**: Sempre obbligatorio (GDPR)
 
-#### **Sistema Video Generation**
-- Template statici per categoria business
-- Overlay dinamico (logo, QR, testi personalizzati)
-- Export multi-risoluzione (1920x1080, 1280x720, etc.)
-- Integrazione servizi esterni per video rendering
+## 🚀 Deploy & Sviluppo
 
-#### **Game Engine End Users**
-- Landing page responsive per mobile/desktop
-- Gioco "Gratta e Vinci" touch/mouse interattivo
-- Algoritmo distribuzione premi con probabilità
-- Sistema anti-frode avanzato (IP, geolocation, behavioral)
-
-#### **Sistema PDF Generation**
-- Layout A4 ottimizzato per stampa
-- QR code grande e ben leggibile
-- Branding personalizzato per cliente
-- Export PDF alta risoluzione
-
-#### **Analytics Avanzate**
-- Heatmap orari migliori performance
-- Distribuzione geografica giocatori
-- Tasso di conversione premi/riscatti
-- ROI calculator per cliente
-
-## 🔧 Sviluppo e Deployment
-
-### **Setup Locale**
+### **Sviluppo Locale**
 ```bash
-# Clone repository
-git clone <repository_url>
-cd webapp
-
-# Install dependencies
 npm install
-
-# Build project
-npm run build
-
-# Start development server
-pm2 start ecosystem.config.cjs
-
-# Test server
-curl http://localhost:3000
+npm run dev
 ```
 
-### **Configurazione Database**
+### **Build & Deploy**
 ```bash
-# Create D1 database (production)
-npx wrangler d1 create webapp-production
-
-# Apply migrations locally
-npx wrangler d1 migrations apply webapp-production --local
-
-# Seed demo data
-npx wrangler d1 execute webapp-production --local --file=./seed.sql
-```
-
-### **Deploy su Cloudflare Pages**
-```bash
-# Build per production
 npm run build
-
-# Deploy su Cloudflare Pages
 npm run deploy
-
-# Set environment variables
-npx wrangler pages secret put JWT_SECRET --project-name webapp
 ```
 
-## 📈 Roadmap Sviluppo
+### **Preview Locale**
+```bash
+npm run preview
+```
 
-### **Fase 1: Core Platform** ✅
-- [x] Autenticazione multi-livello
-- [x] Super Admin Dashboard
-- [x] Database multi-tenant
-- [x] API RESTful
+## 📊 Funzionalità Business
 
-### **Fase 2: Client Experience** ✅ 70%
-- [x] Dashboard Cliente Commerciale ✅ COMPLETATO
-- [x] Visualizzazione statistiche e campagne ✅ COMPLETATO
-- [ ] Configurazione campagne e premi 🔄 Ready to implement
-- [ ] Upload logo e personalizzazione ⏳
-- [ ] Generazione QR codes ⏳
+- **ROI Tracking**: Statistiche dettagliate su conversioni e engagement
+- **Lead Generation**: Raccolta automatica dati qualificati
+- **Brand Engagement**: Esperienza gamificata per aumentare il coinvolgimento
+- **Marketing Automation**: QR code per integrazione campagne offline/online
 
-### **Fase 3: End User Game** ⏳
-- [ ] Landing page game responsive
-- [ ] Game engine gratta e vinci
-- [ ] Sistema anti-frode completo
-- [ ] Gestione riscatto premi
+## 🔒 Sicurezza & Privacy
 
-### **Fase 4: Advanced Features** ⏳
-- [ ] Video generation automatica
-- [ ] PDF generation A4
-- [ ] Analytics avanzate
-- [ ] Billing & subscriptions
+- **Validazione Input**: Validazione lato client e server
+- **Consenso GDPR**: Gestione obbligatoria consenso privacy
+- **Codici Univoci**: Voucher con timestamp e numeri casuali
+- **Rate Limiting**: Protezione contro abusi (implementabile)
 
-### **Fase 5: Scaling & Optimization** 🔮
-- [ ] CDN per assets globali
-- [ ] Cache layer con Redis
-- [ ] Monitoring e alerting
-- [ ] Multi-language support
+## 📱 Compatibilità
 
-## 🏆 Caratteristiche Tecniche Distintive
+- **Desktop**: Chrome, Firefox, Safari, Edge
+- **Mobile**: iOS Safari, Android Chrome
+- **Touch Support**: Eventi touch per dispositivi mobili
+- **Canvas Support**: HTML5 Canvas per tutti i browser moderni
 
-### **Edge-First Architecture**
-- Deploy globale su rete Cloudflare
-- Latenza <50ms ovunque nel mondo
-- Auto-scaling senza limiti
-- Zero cold starts
+## 🎨 Design & UX
 
-### **Multi-Tenant Sicuro**
-- Isolamento dati per cliente
-- JWT authentication stateless
-- Anti-fraud engine integrato
-- GDPR compliance ready
+- **Tailwind CSS**: Design system moderno e responsive
+- **Gradient Backgrounds**: Interfaccia visivamente accattivante
+- **FontAwesome Icons**: Iconografia professionale
+- **Backdrop Blur**: Effetti glassmorphism moderni
+- **Smooth Animations**: Transizioni fluide e feedback visivo
 
-### **Developer Experience**
-- TypeScript end-to-end
-- Hot reload in sviluppo
-- PM2 process management
-- Git workflow integrato
+## 🔄 Estensioni Future
 
-## 📞 Support & Contributing
-
-Per supporto tecnico o contributi al progetto, contatta il team di sviluppo.
+- **Database Persistente**: Migrazione a Cloudflare D1
+- **Analytics Avanzate**: Dashboard con metriche dettagliate
+- **Multi-tenant**: Supporto per più aziende
+- **Push Notifications**: Notifiche per vincite e scadenze
+- **A/B Testing**: Test di diverse configurazioni premi
 
 ---
 
-**Powered by**: Cloudflare Pages + Hono + D1 Database + TypeScript  
-**Versione**: 1.0.0-beta  
-**Ultimo Aggiornamento**: 1 Settembre 2025
+## 📞 Supporto
 
-## ✅ STATO CORRENTE - DASHBOARD AMMINISTRATIVO COMPLETO!
+Per domande o supporto, consulta la documentazione API o contatta il team di sviluppo.
 
-### 🎉 **FASE 1 - CORE BUSINESS COMPLETATA!**
-- ✅ **Dashboard Amministrativo Funzionante**: Sistema completo di gestione campagne, QR codes e analytics
-- ✅ **Problema onclick risolto**: Tutti gli attributi `onclick` sostituiti con event listeners client-side
-- ✅ **Build Success**: Nessun errore server-side, applicazione deployabile
-- ✅ **Navigation System**: Menu a tab funzionante (Panoramica, Campagne, QR Codes, Analytics)
-- ✅ **Statistics Dashboard**: KPI cards, grafici Chart.js, quick actions
-- ✅ **Modal System**: Finestre modali per creazione campagne e gestione contenuti
-- ✅ **QR Manager Integration**: Link diretto al sistema di generazione QR codes
-
-### 🏗️ **Dashboard Amministrativo Features**
-- **📊 Sezione Overview**: Statistiche in tempo reale, grafici performance, KPI principali
-- **🎯 Gestione Campagne**: Tabella completa campagne con filtri e azioni (Modifica/Elimina/Stats)
-- **📱 QR Codes Manager**: Panoramica QR generati con statistiche scan e gestione
-- **🎫 Voucher Manager**: Sistema completo gestione buoni premio con download PDF e verifica
-- **📈 Analytics Avanzate**: Grafici conversioni, trend temporali, metriche performance
-- **⚡ Quick Actions**: Pulsanti rapidi per azioni frequenti (Nuova Campagna, Download Assets, etc.)
-- **🔔 Notifications**: Sistema notifiche integrate nell'header
-- **🏪 Branding Dinamico**: Logo aziendale caricato dinamicamente per ogni cliente
-
-### 🛠️ **Architettura Client-Side Events**
-- **Event Delegation**: Gestione eventi con `addEventListener` invece di `onclick`
-- **Data Attributes**: Uso di `data-*` attributes per passare parametri
-- **Modal Management**: Sistema modali con apertura/chiusura via JavaScript
-- **Section Navigation**: Tab navigation con highlighting automatico
-- **AJAX Integration**: Chiamate API asincrone per caricamento dati dinamici
-
-### 🎨 **Design System Professionale**
-- **Tailwind CSS Framework**: Design system coerente e responsive
-- **FontAwesome Icons**: Iconografia professionale in tutto il dashboard
-- **Chart.js Integration**: Grafici interattivi per analytics e KPI
-- **Responsive Layout**: Adattamento automatico mobile/tablet/desktop
-- **Color Palette**: Schema colori professionale blu/grigio con accenti colorati
-
-### 🚀 **Ready for FASE 2: Advanced Features**
-Il sistema dashboard è ora completamente stabile e pronto per implementare:
-1. **Campaign Wizard Completo**: Form multi-step per creazione campagne avanzate
-2. **QR Code Advanced Manager**: Generazione massiva, template personalizzati, analytics QR
-3. **Asset Generation Engine**: Generazione automatica PDF A4, video spots, materiali marketing
-4. **Advanced Analytics**: Heatmaps, geographic analytics, ROI calculator, export reports
-5. **User Management**: Sistema gestione utenti, ruoli, permessi granulari
+**Powered by Hono + Cloudflare Workers** 🚀
